@@ -59,3 +59,14 @@ def test_wildcard(capsys, tmp_path):
     assert code == 0 and [k[-7:] for k in json.loads(out)] == [str(tmp_path / n)[-7:] for n in ("a.png", "b.png", "[1].png")]
     code, _, err = run(capsys, tmp_path / "*.bmp")
     assert code == 1 and "*.bmp" in err
+
+
+def test_folder(capsys, tmp_path):
+    (tmp_path / "con").mkdir()
+    shutil.copy(CARD, tmp_path / "a.PNG")
+    shutil.copy(CARD, tmp_path / "con" / "b.png")
+    (tmp_path / "ghi_chu.txt").write_text("x")
+    assert len(json.loads(run(capsys, tmp_path, "--json")[1])) == 1
+    assert len(json.loads(run(capsys, tmp_path, "-r", "--json")[1])) == 2
+    (tmp_path / "rong").mkdir()
+    assert run(capsys, tmp_path / "rong")[0] == 1

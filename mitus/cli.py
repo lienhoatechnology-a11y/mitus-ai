@@ -6,19 +6,27 @@ import os
 import sys
 
 
+EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".heic", ".pdf")
+
+
 def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
-    ap.add_argument("images", nargs="+", help="ảnh cần đọc, dùng được *.png")
+    ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png")
+    ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
     ap.add_argument("--json", action="store_true", help="in một đối tượng JSON {tên ảnh: các dòng}")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
     ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò, giảm để nhanh hơn khi chữ to (mặc định 960)")
     return ap
 
 
-def expand(items):
-    """Khai triển * và ? (cmd, PowerShell không tự làm)."""
+def expand(items, deep=False):
+    """Khai triển thư mục, và * ? (cmd, PowerShell không tự làm)."""
     out = []
     for p in items:
+        if os.path.isdir(p):
+            found = glob.glob(os.path.join(glob.escape(p), "**" if deep else "", "*"), recursive=deep)
+            out += sorted(f for f in found if f.lower().endswith(EXTS) and os.path.isfile(f))
+            continue
         out += [p] if os.path.exists(p) or not glob.has_magic(p) else sorted(glob.glob(p, recursive=True)) or [p]
     return out
 
@@ -30,7 +38,10 @@ def main(argv=None):
     a = parser().parse_args(argv)
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
-    res, bad, files = {}, 0, expand(a.images)
+    res, bad, files = {}, 0, expand(a.images, a.recursive)
+    if not files:
+        print("mitus: không có ảnh nào", file=sys.stderr)
+        return 1
     for p in files:
         try:
             r = ocr.read(p)

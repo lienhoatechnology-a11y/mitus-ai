@@ -159,3 +159,12 @@ def test_engine_options(capsys, shared_model):
 def test_time(capsys):
     _, out, err = run(capsys, CARD, "--time")
     assert "det" in err and " ms" in err and " ms" not in out
+
+
+@pytest.mark.parametrize("error,code", [(KeyboardInterrupt, 130), (BrokenPipeError, 0)])
+def test_interrupted(monkeypatch, ocr, error, code):
+    def stop(*a, **kw):
+        raise error
+    monkeypatch.setattr("sys.stdout", __import__("sys").stdout)
+    monkeypatch.setattr(ocr, "read", stop)
+    assert main([CARD]) == code

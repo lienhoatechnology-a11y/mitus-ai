@@ -70,6 +70,16 @@ def clipboard():
 
 
 def main(argv=None):
+    try:
+        return run(argv)
+    except KeyboardInterrupt:
+        return 130
+    except BrokenPipeError:                                  # ví dụ: mitus ... | head
+        sys.stdout = open(os.devnull, "w")                   # để Python khỏi báo lỗi lần nữa lúc đóng stdout
+        return 0
+
+
+def run(argv):
     for s in (sys.stdout, sys.stderr):                       # cmd cũ của Windows không in được tiếng Việt
         if hasattr(s, "reconfigure"):
             s.reconfigure(encoding="utf-8")
@@ -108,6 +118,8 @@ def main(argv=None):
                         out.flush()
                     else:
                         res[name] = r, g.shape
+            except BrokenPipeError:
+                raise
             except (OSError, ValueError) as e:
                 bad += 1
                 print(f"mitus: {p}: {e}", file=sys.stderr)

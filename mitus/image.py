@@ -57,6 +57,8 @@ def to_gray(img):
         if img.mode in ("RGBA", "LA", "PA", "RGBa", "La") or "transparency" in img.info:
             a = np.asarray(img.convert("RGBA"))
             return _flatten(cv2.cvtColor(a, cv2.COLOR_RGBA2GRAY), a[..., 3])
+        if img.mode[0] in "IF":              # convert("L") cắt cụt ở 255 thay vì co lại
+            return to_gray(np.asarray(img))
         return np.asarray(img.convert("L"))
     if hasattr(img, "read"):
         return to_gray(img.read())

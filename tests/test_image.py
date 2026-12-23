@@ -112,3 +112,9 @@ def test_transparent_pil(ocr, bill):
     im = Image.fromarray(cutout(bill))
     assert len(ocr.read(im)) >= 40
     assert len(ocr.read(im.convert("LA"))) >= 40
+
+
+def test_pil_deep(bill):
+    assert close(to_gray(Image.fromarray(bill.astype(np.uint16) * 257)), bill)
+    assert close(to_gray(Image.fromarray(bill.astype(np.int32) * 257)), bill)
+    assert close(to_gray(Image.fromarray(bill.astype(np.float32))), bill)

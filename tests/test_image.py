@@ -106,3 +106,9 @@ def test_transparent_file(tmp_path, ocr, bill, ext, ink):
     p = tmp_path / f"a.{ext}"
     Image.fromarray(cutout(bill, ink)).save(p, lossless=True)
     assert len(ocr.read(p)) >= 40
+
+
+def test_transparent_pil(ocr, bill):
+    im = Image.fromarray(cutout(bill))
+    assert len(ocr.read(im)) >= 40
+    assert len(ocr.read(im.convert("LA"))) >= 40

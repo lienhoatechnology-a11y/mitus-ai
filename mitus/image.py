@@ -54,6 +54,9 @@ def to_gray(img):
     if isinstance(img, (bytes, bytearray, memoryview)):
         return _decode(np.frombuffer(img, np.uint8), f"{len(img)} byte")
     if hasattr(img, "convert"):
+        if img.mode in ("RGBA", "LA", "PA", "RGBa", "La") or "transparency" in img.info:
+            a = np.asarray(img.convert("RGBA"))
+            return _flatten(cv2.cvtColor(a, cv2.COLOR_RGBA2GRAY), a[..., 3])
         return np.asarray(img.convert("L"))
     if hasattr(img, "read"):
         return to_gray(img.read())

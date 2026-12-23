@@ -115,3 +115,10 @@ def test_same_name_in_two_folders():
     from mitus.cli import name_for
     files = ["a/1.png", "b/1.png", "b/1.jpg"]
     assert [name_for(f, files) for f in files] == ["a_1.png", "b_1.png", "1.jpg"]
+
+
+def test_read_options(capsys, ocr, monkeypatch):
+    got = {}
+    monkeypatch.setattr(ocr, "read", lambda g, **kw: got.update(kw) or [])
+    run(capsys, CARD, "--min-conf", ".5", "--rotate", "--columns", "--words", "--region", 1, 2, 3, 4)
+    assert got == dict(min_conf=.5, symbols=False, rotate=True, words=True, region=[1, 2, 3, 4], order="columns")

@@ -20,6 +20,12 @@ def parser():
     ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
     ap.add_argument("--draw", metavar="THƯ_MỤC", help="lưu thêm ảnh có khung quanh từng dòng vào thư mục này")
+    ap.add_argument("--min-conf", type=float, default=0., metavar="0..1", help="bỏ dòng có độ tin thấp hơn mức này")
+    ap.add_argument("--symbols", action="store_true", help="giữ cả dòng chỉ có ký hiệu")
+    ap.add_argument("--rotate", action="store_true", help="tự dựng lại ảnh nằm ngang hoặc lộn ngược")
+    ap.add_argument("--columns", action="store_true", help="đọc hết cột trái rồi mới sang cột phải")
+    ap.add_argument("--words", action="store_true", help="kèm toạ độ từng từ (json, jsonl, hocr)")
+    ap.add_argument("--region", type=int, nargs=4, metavar=("X", "Y", "RỘNG", "CAO"), help="chỉ đọc vùng này của ảnh")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
     ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò, giảm để nhanh hơn khi chữ to (mặc định 960)")
     return ap
@@ -55,6 +61,7 @@ def main(argv=None):
     from .output import STREAM, TSV_HEAD, draw, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
+    opts = dict(min_conf=a.min_conf, symbols=a.symbols, rotate=a.rotate, words=a.words, region=a.region, order="columns" if a.columns else "rows")
     res, bad, files = {}, 0, expand(a.images, a.recursive)
     if not files:
         print("mitus: không có ảnh nào", file=sys.stderr)
@@ -66,7 +73,7 @@ def main(argv=None):
             try:
                 for n, g in enumerate(pages(p), 1):
                     name = f"{p}#{n}" if n > 1 else p
-                    r = ocr.read(g)
+                    r = ocr.read(g, **opts)
                     if a.draw:
                         os.makedirs(a.draw, exist_ok=True)
                         base = name_for(p, files) + (f"_{n}" if n > 1 else "")

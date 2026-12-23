@@ -57,3 +57,8 @@ def test_bytes(kind, bill):
     assert close(to_gray(kind(BILL.read_bytes())), bill)
     with pytest.raises(ValueError):
         to_gray(kind(b""))
+
+
+def test_file_object(bill):
+    with open(BILL, "rb") as f:
+        assert close(to_gray(f), bill)

@@ -6,6 +6,25 @@ import argparse
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl, urlsplit
+
+
+def flag(v):
+    if v not in ("0", "1"):
+        raise ValueError(f"cần 0 hoặc 1, đang nhận {v!r}")
+    return v == "1"
+
+
+OPTIONS = {"min_conf": float, "symbols": flag, "rotate": flag, "words": flag, "order": str, "region": lambda v: [int(n) for n in v.split(",")]}
+
+
+def options(query):
+    out = {}
+    for k, v in parse_qsl(query, keep_blank_values=True):
+        if k not in OPTIONS:
+            raise ValueError(f"không có tuỳ chọn {k!r}, chỉ có {', '.join(OPTIONS)}")
+        out[k] = OPTIONS[k](v)
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -41,11 +60,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         n = self.headers.get("Content-Length") or ""
         self.unread = int(n) if n.isdecimal() else 0
-        if self.path != "/read":
+        url = urlsplit(self.path)
+        if url.path != "/read":
             return self.reply(404, {"error": "chỉ có POST /read"})
         size = int(self.headers.get("Content-Length") or 0)
         try:
-            lines = self.server.ocr.read(self.body(size))
+            opts = options(url.query)
+            lines = self.server.ocr.read(self.body(size), **opts)
         except ValueError as e:
             return self.reply(400, {"error": str(e)})
         self.reply(200, {"lines": lines, "ms": round(self.server.ocr.timing["total"], 1)})

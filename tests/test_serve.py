@@ -40,3 +40,11 @@ def test_read(start):
     assert call("POST", "/read", b"")[0] == 400
     for _ in range(5):                                       # trả lỗi khi chưa đọc thân: bên gọi vẫn phải nhận được mã
         assert call("POST", "/khac", CARD * 20)[0] == 404
+
+
+def test_options(start):
+    call = start()
+    res = call("POST", "/read?words=1&min_conf=0.5&region=0,0,700,120", CARD)[1]["lines"]
+    assert 1 <= len(res) < 7 and res[0]["words"]
+    for bad in ("la=1", "words=co", "order=x", "region=1,2", "min_conf=a"):
+        assert call("POST", f"/read?{bad}", CARD)[0] == 400, bad

@@ -121,13 +121,17 @@ def text(max_chars):
 
 # ---------------------------------------------------------------- font
 _fonts = {}
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fonts.cache.txt")
 
 
 def list_fonts():
     """Các font trên máy vẽ được đủ dấu tiếng Việt (có lưu đệm)."""
-    cache = os.path.join(os.path.dirname(__file__), "..", "fonts.cache.txt")
+    cache = CACHE
     if os.path.exists(cache):
-        return open(cache, encoding="utf-8").read().split("\n")
+        with open(cache, encoding="utf-8") as f:
+            ok = f.read().split("\n")
+        if all(map(os.path.isfile, ok)):                     # rỗng hoặc có font vừa bị gỡ thì dò lại
+            return ok
     cand = []
     for d in ("C:/Windows/Fonts", os.path.expandvars("%LOCALAPPDATA%/Microsoft/Windows/Fonts"),
               "/usr/share/fonts/**", "/Library/Fonts"):
@@ -145,7 +149,9 @@ def list_fonts():
                 ok.append(f.replace("\\", "/"))
         except Exception:
             pass
-    open(cache, "w", encoding="utf-8").write("\n".join(ok))
+    if ok:
+        with open(cache, "w", encoding="utf-8") as f:
+            f.write("\n".join(ok))
     return ok
 
 

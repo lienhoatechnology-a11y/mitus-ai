@@ -1,0 +1,40 @@
+"""Bộ sinh dữ liệu train."""
+import random
+
+import numpy as np
+import pytest
+
+from mitus import synth
+from mitus.charset import CHAR2ID
+
+
+@pytest.fixture
+def font():
+    fonts = synth.list_fonts()
+    if not fonts:
+        pytest.skip("máy không có font tiếng Việt")
+    return fonts[0]
+
+
+@pytest.fixture
+def cache(tmp_path, monkeypatch):
+    p = tmp_path / "fonts.txt"
+    monkeypatch.setattr(synth, "CACHE", str(p))
+    return p
+
+
+def test_text_is_in_charset():
+    random.seed(1)
+    assert all(c in CHAR2ID for _ in range(300) for c in synth.text(random.randint(1, 40)))
+
+
+def test_stale_font_cache(font, cache):
+    real = synth.list_fonts()
+    for old in ("", "C:/khong/con.ttf", font + "\nC:/khong/con.ttf"):
+        cache.write_text(old, "utf-8")
+        assert synth.list_fonts() == real
+
+
+def test_no_font_is_not_cached(cache, monkeypatch):
+    monkeypatch.setattr(synth.glob, "glob", lambda *a, **kw: [])
+    assert synth.list_fonts() == [] and not cache.exists()

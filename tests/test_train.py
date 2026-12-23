@@ -1,0 +1,33 @@
+"""Vòng train, chạy vài bước với lô rất nhỏ. Cần torch và font có dấu tiếng Việt."""
+import pytest
+
+torch = pytest.importorskip("torch")
+synth = pytest.importorskip("mitus.synth")
+if not any(synth.list_fonts()):
+    pytest.skip("máy không có font tiếng Việt", allow_module_level=True)
+
+import train  # noqa: E402
+
+
+@pytest.fixture
+def go(tmp_path, monkeypatch):
+    """go(điểm các lần chấm, *tham số) chạy train rec trong thư mục tạm."""
+    monkeypatch.setattr(train, "WEIGHTS", str(tmp_path))
+    monkeypatch.setattr(train, "val_set", lambda kind: [])
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+    def run(scores, *args):
+        it = iter(scores)
+        monkeypatch.setattr(train, "evaluate", lambda *a: (next(it), "điểm giả"))
+        train.main(["rec", "--bs", "2", "--workers", "1", *map(str, args)])
+        return tmp_path
+    return run
+
+
+def ckpt(d):
+    return torch.load(d / "rec.ckpt", map_location="cpu")
+
+
+def test_saves_beside_the_script(go):
+    d = go([.5], "--steps", 2)
+    assert (d / "rec.pt").exists() and ckpt(d)["step"] == 2 and ckpt(d)["best"] == .5

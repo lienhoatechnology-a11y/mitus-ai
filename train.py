@@ -74,6 +74,12 @@ def det_loss(o, y):
     return bce[pos].sum() / pos.sum().clamp(min=1) + neg.topk(k)[0].mean() + bce.mean() + dice
 
 
+def val_set(kind):
+    """Bộ chấm điểm cố định, chỉ dùng font được giữ riêng."""
+    it = iter(Lines(100, False, 777) if kind == "rec" else Pages(8, False, 777))
+    return [next(it) for _ in range(20 if kind == "rec" else 10)]
+
+
 @torch.no_grad()
 def evaluate(kind, m, val, dev):
     m.eval()
@@ -92,7 +98,10 @@ def evaluate(kind, m, val, dev):
     return (1 - e / n, f"ký tự đúng {100 * (1 - e / n):.2f}%  dòng đúng {100 * ok / tot:.2f}%") if kind == "rec" else (e / n, f"IoU {e / n:.4f}")
 
 
-if __name__ == "__main__":
+WEIGHTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "weights")
+
+
+def main(argv=None):
     a = argparse.ArgumentParser()
     a.add_argument("kind", choices=["rec", "det"])
     a.add_argument("--steps", type=int, default=24000)
@@ -101,28 +110,27 @@ if __name__ == "__main__":
     a.add_argument("--workers", type=int, default=4)
     a.add_argument("--resume", action="store_true", help="train tiếp lượt đang dở (weights/<kind>.ckpt)")
     a.add_argument("--init", action="store_true", help="lượt mới, bắt đầu từ weights/<kind>.pt")
-    a = a.parse_args()
+    a = a.parse_args(argv)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     torch.backends.cudnn.benchmark = a.kind == "det"
     bs = a.bs or (128 if a.kind == "rec" else 12)
     m, DS = (MitusRec(), Lines) if a.kind == "rec" else (MitusDet(), Pages)
-    path = f"weights/{a.kind}.pt"
+    path = os.path.join(WEIGHTS, f"{a.kind}.pt")
     if a.init:
         m.load_state_dict(torch.load(path, map_location="cpu"))
     m.to(dev)
-    it = iter(DS(100 if a.kind == "rec" else 8, False, 777))
-    val = [next(it) for _ in range(20 if a.kind == "rec" else 10)]
+    val = val_set(a.kind)
     seed = int(time.time())
     dl = DataLoader(DS(bs, True, seed), batch_size=None, num_workers=a.workers, prefetch_factor=2, pin_memory=dev == "cuda")
     opt = torch.optim.AdamW(m.parameters(), a.lr, weight_decay=.02)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.steps + 1, pct_start=.08)
     sc = torch.amp.GradScaler(enabled=dev == "cuda")
-    best, run, t0, start, ck = -1, None, time.time(), 0, f"weights/{a.kind}.ckpt"
+    best, run, t0, start, ck = -1, None, time.time(), 0, os.path.join(WEIGHTS, f"{a.kind}.ckpt")
     if a.resume and os.path.exists(ck):
         c = torch.load(ck, map_location=dev)
         m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict(c["sch"]), sc.load_state_dict(c["sc"])
         best, start = c["best"], c["step"]
-    os.makedirs("weights", exist_ok=True)
+    os.makedirs(WEIGHTS, exist_ok=True)
     for step, b in enumerate(dl, start + 1):
         x = b[0].to(dev, non_blocking=True).float() / 255
         with torch.autocast("cuda", torch.float16, enabled=dev == "cuda"):
@@ -151,3 +159,7 @@ if __name__ == "__main__":
             print(f"{a.kind} {step}/{a.steps} loss {run or 0:.4f}  {msg}  {(step - start) / (time.time() - t0):.1f} bước/s", flush=True)
         if step >= a.steps:
             break
+
+
+if __name__ == "__main__":
+    main()

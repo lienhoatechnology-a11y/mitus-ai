@@ -72,3 +72,18 @@ def test_auto_falls_back_to_cpu(monkeypatch):
     assert "giả lập" in m.why["dml"]
     with pytest.raises(RuntimeError, match="dml: RuntimeError: DML hỏng giả lập"):
         MitusOCR(device="dml")
+
+
+def test_nan_gpu_is_skipped(monkeypatch):
+    import numpy as np
+    fake_gpu(monkeypatch, lambda path: False)
+    make = mod.ort.InferenceSession
+
+    def session(path, opts, ep, **kw):
+        s = make(path, opts, ep, **kw)
+        if s.dml:
+            s.run = lambda *a: [np.zeros((8, 80), np.int32), np.full((8, 80), np.nan, np.float16)]
+        return s
+    monkeypatch.setattr(mod.ort, "InferenceSession", session)
+    m = MitusOCR()
+    assert not m.gpu and "NaN" in m.why["dml"]

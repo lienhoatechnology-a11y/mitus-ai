@@ -90,18 +90,21 @@ class MitusOCR:
                 why[d] = f"onnxruntime đang cài không có {EP[d][0]}"
                 continue
             self.ep, self.gpu = EP[d], d != "cpu"
+            self.lut = (np.arange(256) / 255).astype(np.float16 if self.gpu else np.float32)
             try:
                 self.device = self.net("rec", BATCH, 32, 320).get_providers()[0]
-                if self.device == EP[d][0]:                  # thiếu DLL thì onnxruntime lặng lẽ rơi về CPU
+                if self.device != EP[d][0]:                  # thiếu DLL thì onnxruntime lặng lẽ rơi về CPU
+                    why[d] = "thiếu thư viện của GPU"
+                elif np.isfinite(self.run("rec", np.zeros((BATCH, 1, 32, 320), np.uint8))[1]).all():
                     break
-                why[d] = "thiếu thư viện của GPU"
+                else:
+                    why[d] = "ra số NaN khi chạy thử"
             except Exception as e:                           # onnxruntime không có lớp lỗi chung nào khác
                 why[d] = f"{type(e).__name__}: {str(e)[:300]}"
             self.nets.clear()
         else:
             raise RuntimeError(f"Không chạy được trên {device}. " + "; ".join(f"{d}: {w}" for d, w in why.items()))
         self.why = why                                       # vì sao bỏ qua các thiết bị ưu tiên hơn
-        self.lut = (np.arange(256) / 255).astype(np.float16 if self.gpu else np.float32)
 
     def net(self, kind, n, h, w):
         """GPU: mỗi shape một phiên với shape đóng cứng (DirectML nhanh gấp 2-4 lần shape động). CPU: một phiên động."""

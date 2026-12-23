@@ -10,6 +10,7 @@ import mitus
 def test_public_names():
     from mitus.ocr import MitusOCR
     assert mitus.MitusOCR is MitusOCR
+    assert callable(mitus.pages)
     assert mitus.__version__.count(".") == 2
     with pytest.raises(AttributeError):
         mitus.khong_co

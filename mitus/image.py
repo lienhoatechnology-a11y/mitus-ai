@@ -21,6 +21,8 @@ def _flatten(g, alpha):
 
 def _pillow(buf, name):
     from PIL import Image
+    if buf[:5].tobytes() == b"%PDF-":
+        raise ValueError(f"{name} là PDF, hãy đọc từng trang: for trang in mitus.pages(tệp): ocr.read(trang)")
     if buf[4:8].tobytes() == b"ftyp" and buf[8:12].tobytes() in (b"heic", b"heix", b"mif1", b"msf1", b"hevc"):
         try:
             import pillow_heif

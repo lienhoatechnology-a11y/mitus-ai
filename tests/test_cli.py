@@ -100,7 +100,7 @@ def test_tsv(capsys, tmp_path):
 
 def test_hocr(capsys):
     from xml.etree import ElementTree
-    assert ElementTree.fromstring(run(capsys, CARD, "-f", "hocr")[1].encode())
+    assert ElementTree.fromstring(run(capsys, CARD, "-f", "hocr")[1].encode()).tag.endswith("html")
 
 
 def test_draw(capsys, tmp_path):

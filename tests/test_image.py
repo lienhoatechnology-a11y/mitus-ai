@@ -173,3 +173,8 @@ def test_pdf(tmp_path, ocr, bill):
     assert len(got) == 2 and all(len(ocr.read(g)) >= 40 for g in got)
     with pytest.raises(ValueError, match="PDF"):
         list(pages(b"%PDF-1.4 hong"))
+
+
+def test_pdf_hint():
+    with pytest.raises(ValueError, match="mitus.pages"):
+        to_gray(b"%PDF-1.7 ...")

@@ -3,6 +3,7 @@ import math
 import os
 import threading
 import time
+from collections import OrderedDict
 
 import cv2
 import numpy as np
@@ -16,6 +17,7 @@ EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"})
       "cpu": ("CPUExecutionProvider", {})}
 WIDTHS = (96, 192, 320, 480, 640, 800)  # các bề rộng cố định khi chạy GPU
 BATCH = 8
+MAX_NETS = 32  # số phiên GPU giữ lại, mỗi cỡ ảnh một phiên
 
 
 def find_lines(m, k):
@@ -83,7 +85,7 @@ class MitusOCR:
         have = ort.get_available_providers()
         if "CUDAExecutionProvider" in have and hasattr(ort, "preload_dlls"):
             ort.preload_dlls()
-        self.weights, self.det_size, self.nets, self._local = weights, det_size, {}, threading.local()
+        self.weights, self.det_size, self.nets, self._local = weights, det_size, OrderedDict(), threading.local()
         self.lock = threading.RLock()
         self.threads = threads                               # số luồng CPU, 0: để onnxruntime tự chọn
         why = {}
@@ -128,6 +130,9 @@ class MitusOCR:
                     o.add_free_dimension_override_by_name(k, v)
             path = os.path.join(self.weights, kind + (".fp16.onnx" if self.half else ".onnx"))
             self.nets[key] = ort.InferenceSession(path, o, [self.ep], enable_fallback=0)
+            while len(self.nets) > MAX_NETS:
+                self.nets.popitem(last=False)
+        self.nets.move_to_end(key)
         return self.nets[key]
 
     def run(self, kind, x):

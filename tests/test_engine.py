@@ -144,3 +144,14 @@ def test_timing_is_per_thread(ocr):
     t = threading.Thread(target=lambda: seen.append(ocr.timing))
     t.start(), t.join()
     assert seen == [{}] and ocr.timing["total"] > 0
+
+
+def test_session_cache_is_bounded(monkeypatch):
+    fake_gpu(monkeypatch, lambda path: "fp16" in path)
+    monkeypatch.setattr(mod, "MAX_NETS", 3)
+    m = MitusOCR()
+    first = m.net("rec", 8, 32, 96)
+    for w in (192, 320, 96, 480, 640):
+        m.net("rec", 8, 32, w)
+    assert [k[3] for k in m.nets] == [96, 480, 640]          # 96 vừa dùng lại nên còn
+    assert m.net("rec", 8, 32, 96) is first

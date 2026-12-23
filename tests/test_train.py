@@ -41,3 +41,8 @@ def test_never_replaces_better_weights(go):
     assert (d / "rec.pt").read_bytes() == old
     go([.4, .6], "--steps", 1, "--init")
     assert (d / "rec.pt").read_bytes() != old
+
+
+def test_resume_without_checkpoint_says_so(go, capsys):
+    go([.5], "--steps", 1, "--resume")
+    assert "bắt đầu lượt mới" in capsys.readouterr().out

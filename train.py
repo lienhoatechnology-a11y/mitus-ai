@@ -137,7 +137,9 @@ def main(argv=None):
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.steps + 1, pct_start=.08)
     sc = torch.amp.GradScaler(enabled=dev == "cuda")
     best, run, t0, start, ck = held(a.kind, path, val, dev), None, time.time(), 0, os.path.join(WEIGHTS, f"{a.kind}.ckpt")
-    if a.resume and os.path.exists(ck):
+    if a.resume and not os.path.exists(ck):
+        print(f"Không có {ck}: bắt đầu lượt mới" + ("" if a.init else " từ trọng số ngẫu nhiên. Muốn tinh chỉnh model đang có thì dùng --init."), flush=True)
+    elif a.resume:
         c = torch.load(ck, map_location=dev)
         m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict(c["sch"]), sc.load_state_dict(c["sc"])
         start = c["step"]

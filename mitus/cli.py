@@ -14,7 +14,9 @@ def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
     ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
-    ap.add_argument("--json", action="store_true", help="in một đối tượng JSON {tên ảnh: các dòng}")
+    ap.add_argument("-f", "--format", choices=["text", "json", "jsonl"], default="text",
+                    help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần")
+    ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
     ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò, giảm để nhanh hơn khi chữ to (mặc định 960)")
@@ -39,6 +41,7 @@ def main(argv=None):
             s.reconfigure(encoding="utf-8")
     a = parser().parse_args(argv)
     from .image import pages
+    from .output import STREAM
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
     res, bad, files = {}, 0, expand(a.images, a.recursive)
@@ -51,15 +54,16 @@ def main(argv=None):
                 for n, g in enumerate(pages(p), 1):
                     name = f"{p}#{n}" if n > 1 else p
                     r = ocr.read(g)
-                    if a.json:
+                    if a.format in STREAM:
+                        out.write(STREAM[a.format](name, r, g.shape, len(files) > 1 or n > 1))
+                        out.flush()
+                    else:
                         res[name] = r
-                        continue
-                    if len(files) > 1 or n > 1:
-                        print(f"== {name}", file=out)
-                    print("\n".join(l["text"] for l in r), file=out, flush=True)
             except (OSError, ValueError) as e:
                 bad += 1
                 print(f"mitus: {p}: {e}", file=sys.stderr)
-        if a.json:
+                if a.format == "jsonl":
+                    print(json.dumps({"image": p, "error": str(e)}, ensure_ascii=False), file=out, flush=True)
+        if a.format == "json":
             print(json.dumps(res, ensure_ascii=False), file=out)
     return 1 if bad else 0

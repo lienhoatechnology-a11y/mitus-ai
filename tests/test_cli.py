@@ -84,3 +84,9 @@ def test_out(capsys, tmp_path):
     code, out, _ = run(capsys, CARD, "-o", tmp_path / "kq.txt")
     assert code == 0 and out == ""
     assert (tmp_path / "kq.txt").read_bytes().startswith("XƯỞNG GỐM".encode())
+
+
+def test_jsonl(capsys, tmp_path):
+    code, out, _ = run(capsys, tmp_path / "khong_co.png", CARD, "-f", "jsonl")
+    bad, good = map(json.loads, out.splitlines())
+    assert code == 1 and "error" in bad and (good["width"], good["height"], len(good["lines"])) == (700, 400, 7)

@@ -18,3 +18,9 @@ def test_commands_in_readme():
 def test_links_in_readme():
     for target in re.findall(r"\]\((?!http)([^)#]+)", README):
         assert (ROOT / target).exists(), target
+
+
+def test_environment_names():
+    code = "".join(p.read_text("utf-8") for p in (ROOT / "mitus").glob("*.py"))
+    names = re.findall(r"`(MITUS_\w+)`", (ROOT / "docs" / "su-co.md").read_text("utf-8"))
+    assert len(names) >= 4 and all(n in code for n in names)

@@ -90,6 +90,8 @@ Tốc độ, trung vị mỗi ảnh, đo xen kẽ hai bản trên cùng một m�
 
 Cách cắt dòng và dữ liệu train đã được chỉnh sau khi xem lỗi trên chính bộ ảnh này, nên độ đúng trên ảnh lạ có thể thấp hơn.
 
+Gặp trục trặc: xem [docs/su-co.md](docs/su-co.md).
+
 ## Giới hạn
 
 - Chưa học chữ viết tay, chữ dọc, chữ nghiêng quá 45°.

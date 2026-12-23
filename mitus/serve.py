@@ -81,23 +81,27 @@ class Handler(BaseHTTPRequestHandler):
         size = int(size)
         if size > self.server.max_bytes:
             return self.reply(413, {"error": f"tệp quá lớn, tối đa {self.server.max_bytes >> 20} MB"})
+        if not self.server.slots.acquire(blocking=False):
+            return self.reply(503, {"error": "đang bận, thử lại sau"})
         try:
             opts = options(url.query)
             lines = self.server.ocr.read(self.body(size), **opts)
         except ValueError as e:
             return self.reply(400, {"error": str(e)})
+        finally:
+            self.server.slots.release()
         with self.server.count:
             self.server.images += 1
         self.reply(200, {"lines": lines, "ms": round(self.server.ocr.timing["total"], 1)})
 
 
-def make_server(ocr, host="127.0.0.1", port=8765, max_mb=20, token=""):
+def make_server(ocr, host="127.0.0.1", port=8765, max_mb=20, token="", busy=16):
     if host not in ("127.0.0.1", "localhost", "::1") and not token:
         raise ValueError(f"Nghe trên {host} là mở cho máy khác: cần đặt biến môi trường MITUS_TOKEN")
     s = ThreadingHTTPServer((host, port), Handler)
     s.daemon_threads = True
     s.ocr, s.max_bytes = ocr, max_mb << 20
-    s.token = token
+    s.token, s.slots = token, threading.BoundedSemaphore(busy)
     s.images, s.count = 0, threading.Lock()
     return s
 

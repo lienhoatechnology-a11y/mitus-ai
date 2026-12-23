@@ -72,3 +72,12 @@ def test_token(start, ocr):
     assert call("POST", "/read", CARD)[0] == 401
     assert call("POST", "/read", CARD, {"Authorization": "Bearer sai"})[0] == 401
     assert call("POST", "/read", CARD, {"Authorization": "Bearer ma-thu"})[0] == 200
+
+
+def test_busy(start):
+    call = start(busy=1)
+    call.server.slots.acquire()
+    assert call("POST", "/read", CARD)[0] == 503
+    call.server.slots.release()
+    assert call("POST", "/read", CARD)[0] == 200
+    assert call("POST", "/read", b"x")[0] == 400 and call("POST", "/read", CARD)[0] == 200     # lỗi cũng phải trả chỗ

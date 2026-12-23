@@ -23,14 +23,25 @@ def export(kind, m, x, path):
     print(path, f"{os.path.getsize(path) / 1e6:.1f} MB")
 
 
-if __name__ == "__main__":
-    a = argparse.ArgumentParser()
-    a.add_argument("--out", default="weights")
-    out = a.parse_args().out
+ROOT = os.path.dirname(os.path.abspath(__file__))
+NETS = {"rec": (MitusRec, RecExport, (2, 1, 32, 320)), "det": (MitusDet, DetExport, (1, 1, 320, 320))}
+
+
+def main(argv=None):
+    a = argparse.ArgumentParser(description="Xuất weights/*.pt sang ONNX fp32 và fp16.")
+    a.add_argument("--weights", default=os.path.join(ROOT, "weights"), help="thư mục có rec.pt, det.pt")
+    a.add_argument("--out", help="nơi ghi tệp .onnx (mặc định: cùng thư mục trọng số)")
+    a = a.parse_args(argv)
+    out = a.out or a.weights
     os.makedirs(out, exist_ok=True)
-    for kind, net, wrap, shape in (("rec", MitusRec, RecExport, (2, 1, 32, 320)), ("det", MitusDet, DetExport, (1, 1, 320, 320))):
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    for kind, (net, wrap, shape) in NETS.items():
         m = net()
-        m.load_state_dict(torch.load(f"weights/{kind}.pt", map_location="cpu"))
+        m.load_state_dict(torch.load(os.path.join(a.weights, f"{kind}.pt"), map_location="cpu"))
         m, x = wrap(m).eval(), torch.rand(shape)
-        export(kind, m, x, f"{out}/{kind}.onnx")
-        export(kind, m.half().cuda(), x.half().cuda(), f"{out}/{kind}.fp16.onnx")
+        export(kind, m, x, os.path.join(out, f"{kind}.onnx"))
+        export(kind, m.half().to(dev), x.half().to(dev), os.path.join(out, f"{kind}.fp16.onnx"))
+
+
+if __name__ == "__main__":
+    main()

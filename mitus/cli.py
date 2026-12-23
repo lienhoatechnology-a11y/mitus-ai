@@ -14,8 +14,8 @@ def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
     ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
-    ap.add_argument("-f", "--format", choices=["text", "json", "jsonl"], default="text",
-                    help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần")
+    ap.add_argument("-f", "--format", choices=["text", "json", "jsonl", "tsv"], default="text",
+                    help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel")
     ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
@@ -41,14 +41,16 @@ def main(argv=None):
             s.reconfigure(encoding="utf-8")
     a = parser().parse_args(argv)
     from .image import pages
-    from .output import STREAM
+    from .output import STREAM, TSV_HEAD
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
     res, bad, files = {}, 0, expand(a.images, a.recursive)
     if not files:
         print("mitus: không có ảnh nào", file=sys.stderr)
         return 1
-    with open(a.out, "w", encoding="utf-8", newline="\n") if a.out else contextlib.nullcontext(sys.stdout) as out:
+    with open(a.out, "w", encoding="utf-8-sig" if a.format == "tsv" else "utf-8", newline="\n") if a.out else contextlib.nullcontext(sys.stdout) as out:
+        if a.format == "tsv":
+            out.write(TSV_HEAD)
         for p in files:
             try:
                 for n, g in enumerate(pages(p), 1):

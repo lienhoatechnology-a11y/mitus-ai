@@ -90,3 +90,9 @@ def test_jsonl(capsys, tmp_path):
     code, out, _ = run(capsys, tmp_path / "khong_co.png", CARD, "-f", "jsonl")
     bad, good = map(json.loads, out.splitlines())
     assert code == 1 and "error" in bad and (good["width"], good["height"], len(good["lines"])) == (700, 400, 7)
+
+
+def test_tsv(capsys, tmp_path):
+    run(capsys, CARD, CARD, "-f", "tsv", "-o", tmp_path / "a.tsv")
+    raw = (tmp_path / "a.tsv").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbfimage\trow") and raw.count(b"\n") == 1 + 14

@@ -36,6 +36,7 @@ def parser():
     ap.add_argument("--threads", type=int, default=0, help="số luồng CPU, 0 là tự chọn")
     ap.add_argument("--device-id", type=int, help="chọn GPU khi máy có nhiều card")
     ap.add_argument("--weights", help="thư mục trọng số khác")
+    ap.add_argument("--time", action="store_true", help="in thời gian từng khâu ra stderr")
     return ap
 
 
@@ -96,6 +97,8 @@ def main(argv=None):
                 for n, g in enumerate(pages(source(p)), 1):
                     name = f"{p}#{n}" if n > 1 else p
                     r = ocr.read(g, **opts)
+                    if a.time:
+                        print(f"{name}: " + ", ".join(f"{k} {v:.0f} ms" for k, v in ocr.timing.items()), file=sys.stderr)
                     if a.draw:
                         os.makedirs(a.draw, exist_ok=True)
                         base = name_for(p, files) + (f"_{n}" if n > 1 else "")

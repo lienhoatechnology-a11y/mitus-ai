@@ -63,3 +63,14 @@ def test_large_text_is_detected_once(ocr, bill, monkeypatch):
     monkeypatch.setattr(ocr, "heat", lambda g, s: calls.append(s) or heat(g, s))
     big = cv2.resize(bill, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
     assert accuracy(ocr.read(big), "01_hoa_don") > .98 and len(calls) == 1
+
+
+def test_tiny_image_is_zoomed(ocr, bill):
+    assert accuracy(ocr.read(shrink(bill, .5)), "01_hoa_don") > .90
+
+
+def test_blank_image_is_not_zoomed(ocr, monkeypatch):
+    calls = []
+    heat = ocr.heat
+    monkeypatch.setattr(ocr, "heat", lambda g, s: calls.append(s) or heat(g, s))
+    assert ocr.read(np.full((300, 300), 255, np.uint8)) == [] and calls == [1]

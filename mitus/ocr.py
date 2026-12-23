@@ -18,6 +18,7 @@ EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"})
 WIDTHS = (96, 192, 320, 480, 640, 800)  # các bề rộng cố định khi chạy GPU
 BATCH = 8
 MIN_TEXT = 16  # chiều cao dòng (px ở ảnh dò) mà dưới mức đó thì dò bắt đầu sót
+ZOOM_AREA = 1_500_000  # ảnh nhiều điểm ảnh hơn mức này thì không phóng đôi, tránh chạy quá lâu
 MAX_NETS = 32  # số phiên GPU giữ lại, mỗi cỡ ảnh một phiên
 
 
@@ -189,7 +190,7 @@ class MitusOCR:
         """Bản đồ dò của cả ảnh ở tỉ lệ s. Ảnh to hơn một ô thì dò từng ô chồng nhau rồi ghép."""
         h, w = (max(1, round(n * s)) for n in g.shape)
         if s != 1:
-            g = cv2.resize(g, (w, h), interpolation=cv2.INTER_AREA)
+            g = cv2.resize(g, (w, h), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
         q = 128 if self.gpu else 32                          # GPU: ít cỡ khác nhau hơn
         size, bg = -(-self.det_size // q) * q, np.median(g[::16, ::16])
         out = np.zeros((-(-h // 4), -(-w // 4)), np.float32)
@@ -212,9 +213,10 @@ class MitusOCR:
             s = max(s, .25)                                  # nhỏ hơn nữa thì bản đồ dò chỉ còn nhiễu
         while True:
             boxes = find_lines(self.heat(g, s), 4 / s)
-            if s == 1 or not self.tile or boxes and np.median([b[1][1] for b in boxes]) * s >= MIN_TEXT:
+            clear = boxes and np.median([b[1][1] for b in boxes]) * s >= MIN_TEXT
+            if clear or not self.tile or s == 2 or s == 1 and (not boxes or g.size > ZOOM_AREA):
                 return boxes
-            s = min(1, s * 2)
+            s = min(1, s * 2) if s < 1 else 2
 
     def recognize(self, ims):
         """Danh sách ảnh xám cao 32 -> [(chữ, độ tin)]."""

@@ -52,3 +52,9 @@ def test_json(small, tmp_path):
     bench.main([*small, "--json", str(tmp_path / "kq.json")])
     res = json.loads((tmp_path / "kq.json").read_text("utf-8"))
     assert res["accuracy"] > .98 and res["images"][0]["image"] == "05_danh_thiep.png"
+
+
+def test_min_accuracy(small):
+    bench.main([*small, "--min-acc", ".9"])
+    with pytest.raises(SystemExit, match="thấp hơn"):
+        bench.main([*small, "--min-acc", ".9999"])

@@ -113,6 +113,7 @@ def main(argv=None):
     ap.add_argument("--easyocr", action="store_true", help="đo thêm EasyOCR (CPU, vi+en), 1 lượt mỗi ảnh")
     ap.add_argument("--errors", action="store_true", help="in từng dòng đọc sai")
     ap.add_argument("--json", metavar="TỆP", help="ghi số liệu của Mitus ra tệp này")
+    ap.add_argument("--min-acc", type=float, default=0., metavar="0..1", help="thoát với mã 1 nếu độ đúng ký tự thấp hơn mức này")
     ap.add_argument("--samples", default=SAMPLES, help="thư mục ảnh của bạn, mỗi ảnh kèm tệp .txt cùng tên, mỗi dòng chữ một dòng")
     a = ap.parse_args(argv)
     if a.runs < 1:
@@ -122,6 +123,7 @@ def main(argv=None):
     data = load(a.samples)
     if not data:
         sys.exit(f"{a.samples} chưa có ảnh kèm nhãn .txt")
+    failed = False
     try:
         from mitus.ocr import MitusOCR
         m = MitusOCR(device=a.device, det_size=960)
@@ -140,8 +142,11 @@ def main(argv=None):
         result = bench(f"Mitus AI ({m.device})", read, data, a.runs, errors=a.errors)
         if a.json:
             Path(a.json).write_text(json.dumps(result, ensure_ascii=False, indent=1), "utf-8")
+        failed = result["accuracy"] < a.min_acc
         det, rec = np.median(stages, axis=0)
         print(f"Trung vị từng khâu: dò {det:.1f} ms, đọc {rec:.1f} ms (cột ms ở bảng gồm cả mở ảnh)")
+    if failed:
+        sys.exit(f"Độ đúng {result['accuracy']:.2%} thấp hơn mức yêu cầu {a.min_acc:.2%}")
     if a.easyocr:
         import easyocr
         r = easyocr.Reader(["vi", "en"], gpu=False, verbose=False, download_enabled=False)

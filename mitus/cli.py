@@ -23,15 +23,17 @@ def main(argv=None):
     res, bad = {}, 0
     for p in a.images:
         try:
-            res[p] = ocr.read(p)
+            r = ocr.read(p)
         except (OSError, ValueError) as e:
             bad += 1
             print(f"mitus: {p}: {e}", file=sys.stderr)
+            continue
+        if a.json:
+            res[p] = r
+            continue
+        if len(a.images) > 1:
+            print(f"== {p}")
+        print("\n".join(l["text"] for l in r), flush=True)
     if a.json:
         print(json.dumps(res, ensure_ascii=False))
-    else:
-        for p, r in res.items():
-            if len(res) > 1:
-                print(f"== {p}")
-            print("\n".join(l["text"] for l in r))
     return 1 if bad else 0

@@ -39,3 +39,14 @@ def test_bad_image_does_not_stop_the_rest(capsys, tmp_path):
     code, out, err = run(capsys, tmp_path / "hong.png", tmp_path / "khong_co.png", CARD, "--json")
     assert code == 1 and list(json.loads(out)) == [CARD]
     assert "hong.png" in err and "khong_co.png" in err
+
+
+def test_streams_results(capsys, ocr, monkeypatch):
+    seen, read = [], ocr.read
+
+    def spy(p, **kw):
+        seen.append(capsys.readouterr().out)
+        return read(p, **kw)
+    monkeypatch.setattr(ocr, "read", spy)
+    main([CARD, CARD])
+    assert "XƯỞNG GỐM" in seen[1]

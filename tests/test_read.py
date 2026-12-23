@@ -74,3 +74,9 @@ def test_blank_image_is_not_zoomed(ocr, monkeypatch):
     heat = ocr.heat
     monkeypatch.setattr(ocr, "heat", lambda g, s: calls.append(s) or heat(g, s))
     assert ocr.read(np.full((300, 300), 255, np.uint8)) == [] and calls == [1]
+
+
+def test_min_conf(ocr, bill):
+    full = ocr.read(bill)
+    cut = sorted(r["conf"] for r in full)[10]
+    assert ocr.read(bill, min_conf=cut) == [r for r in full if r["conf"] >= cut]

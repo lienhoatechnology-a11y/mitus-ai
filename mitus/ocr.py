@@ -227,7 +227,11 @@ class MitusOCR:
                 out[i] = decode(a, p)
         return out
 
-    def read(self, img):
+    def read(self, img, *, min_conf=0.):
+        """Đọc một ảnh -> [{"text", "conf", "box"}] theo thứ tự đọc.
+
+        min_conf: bỏ các dòng có độ tin thấp hơn mức này (0..1).
+        """
         t0 = time.perf_counter()
         g = to_gray(img)
         t1 = time.perf_counter()
@@ -235,7 +239,7 @@ class MitusOCR:
         t2 = time.perf_counter()
         cut = [crop(g, b) for b in boxes]
         res = [{"text": t, "conf": round(c, 4), "box": p.astype(float).round(1).tolist()}
-               for (p, _), (t, c) in zip(cut, self.recognize([a for _, a in cut])) if any(map(str.isalnum, t))]
+               for (p, _), (t, c) in zip(cut, self.recognize([a for _, a in cut])) if round(c, 4) >= min_conf and any(map(str.isalnum, t))]
         t3 = time.perf_counter()
         self._local.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t0) * 1e3}
         return res

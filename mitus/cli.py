@@ -13,7 +13,8 @@ EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".hei
 
 def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
-    ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png; - là đọc từ stdin")
+    ap.add_argument("images", nargs="*", help="ảnh hoặc thư mục cần đọc, dùng được *.png; - là đọc từ stdin")
+    ap.add_argument("--clipboard", action="store_true", help="đọc ảnh đang có trong clipboard")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
     ap.add_argument("-f", "--format", choices=["text", "json", "jsonl", "tsv", "hocr"], default="text",
                     help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel; hocr: chuẩn hOCR")
@@ -51,6 +52,16 @@ def name_for(p, files):
     return re.sub(r"[\\/:]+", "_", os.path.normpath(p)).strip("_.") if same else base
 
 
+def clipboard():
+    from PIL import ImageGrab
+    im = ImageGrab.grabclipboard()
+    if isinstance(im, list) and im:                          # chép tệp ảnh trong Explorer thì nhận được danh sách tên
+        return im[0]
+    if im is None or isinstance(im, list):
+        raise ValueError("không có ảnh nào trong clipboard")
+    return im
+
+
 def main(argv=None):
     for s in (sys.stdout, sys.stderr):                       # cmd cũ của Windows không in được tiếng Việt
         if hasattr(s, "reconfigure"):
@@ -62,8 +73,9 @@ def main(argv=None):
     from .output import STREAM, TSV_HEAD, draw, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
+    source = lambda p: clipboard() if a.clipboard and p == "clipboard" else sys.stdin.buffer.read() if p == "-" else p
     opts = dict(min_conf=a.min_conf, symbols=a.symbols, rotate=a.rotate, words=a.words, region=a.region, order="columns" if a.columns else "rows")
-    res, bad, files = {}, 0, expand(a.images, a.recursive)
+    res, bad, files = {}, 0, expand(a.images, a.recursive) + ["clipboard"] * a.clipboard
     if not files:
         print("mitus: không có ảnh nào", file=sys.stderr)
         return 1
@@ -72,7 +84,7 @@ def main(argv=None):
             out.write(TSV_HEAD)
         for p in files:
             try:
-                for n, g in enumerate(pages(sys.stdin.buffer.read() if p == "-" else p), 1):
+                for n, g in enumerate(pages(source(p)), 1):
                     name = f"{p}#{n}" if n > 1 else p
                     r = ocr.read(g, **opts)
                     if a.draw:

@@ -134,3 +134,10 @@ def test_stdin(capsys, monkeypatch):
     with open(CARD, "rb") as f:
         monkeypatch.setattr("sys.stdin", types.SimpleNamespace(buffer=io.BytesIO(f.read())))
     assert run(capsys, "-")[1].startswith("XƯỞNG GỐM")
+
+
+def test_clipboard(capsys, monkeypatch):
+    from PIL import Image, ImageGrab
+    for got, code in ((Image.open(CARD), 0), ([CARD], 0), (None, 1), ([], 1)):
+        monkeypatch.setattr(ImageGrab, "grabclipboard", lambda: got)
+        assert run(capsys, "--clipboard")[0] == code

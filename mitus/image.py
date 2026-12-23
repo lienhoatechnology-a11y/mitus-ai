@@ -5,10 +5,27 @@ import cv2
 import numpy as np
 
 
+def _may_alpha(buf):
+    """PNG kiểu màu 3/4/6 và WebP có thể mang kênh trong suốt."""
+    b = buf[:32].tobytes()
+    return b[:8] == b"\x89PNG\r\n\x1a\n" and b[25] in (3, 4, 6) or b[:4] == b"RIFF" and b[12:16] in (b"VP8X", b"VP8L")
+
+
+def _flatten(g, alpha):
+    """Ghép ảnh xám lên nền trắng hoặc đen, chọn nền tương phản với phần nhìn thấy được."""
+    a = alpha.astype(np.float32) / 255
+    bg = 255 if (g * a).sum() < 128 * a.sum() else 0
+    return (g * a + bg * (1 - a)).round().astype(np.uint8)
+
+
 def _decode(buf, name):
     if not buf.size:
         raise ValueError(f"Tệp ảnh rỗng (0 byte): {name}")
     try:
+        if _may_alpha(buf):
+            img = cv2.imdecode(buf, cv2.IMREAD_UNCHANGED)
+            if img is not None and img.ndim == 3 and img.shape[2] == 4 and img[..., 3].min() < np.iinfo(img.dtype).max:
+                return to_gray(img)
         img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
     except cv2.error as e:                   # quá số điểm ảnh OpenCV cho phép, dữ liệu hỏng...
         raise ValueError(f"Không đọc được ảnh: {name} ({e.err or e})") from None
@@ -51,4 +68,6 @@ def to_gray(img):
         return img[..., 0]
     if img.shape[2] not in (3, 4):
         raise ValueError(f"Số kênh phải là 1, 3 hoặc 4, đang nhận {img.shape}; mảng [kênh, cao, rộng] cần transpose(1, 2, 0)")
-    return cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)
+    if img.shape[2] == 4:
+        return _flatten(cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY), img[..., 3])
+    return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)

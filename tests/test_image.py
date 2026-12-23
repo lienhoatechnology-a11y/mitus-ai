@@ -93,3 +93,16 @@ def test_float(bill):
 def test_bool(ocr, bill):
     assert set(np.unique(to_gray(bill > 128))) == {0, 255}
     assert len(ocr.read(bill > 128)) >= 40
+
+
+def cutout(bill, ink=0):
+    """Chữ màu ink trên nền trong suốt."""
+    return np.dstack([np.full_like(bill, ink)] * 3 + [255 - bill])
+
+
+@pytest.mark.parametrize("ext", ["png", "webp"])
+@pytest.mark.parametrize("ink", [0, 255])
+def test_transparent_file(tmp_path, ocr, bill, ext, ink):
+    p = tmp_path / f"a.{ext}"
+    Image.fromarray(cutout(bill, ink)).save(p, lossless=True)
+    assert len(ocr.read(p)) >= 40

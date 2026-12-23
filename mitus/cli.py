@@ -20,7 +20,13 @@ def main(argv=None):
     a = parser().parse_args(argv)
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
-    res = {p: ocr.read(p) for p in a.images}
+    res, bad = {}, 0
+    for p in a.images:
+        try:
+            res[p] = ocr.read(p)
+        except (OSError, ValueError) as e:
+            bad += 1
+            print(f"mitus: {p}: {e}", file=sys.stderr)
     if a.json:
         print(json.dumps(res, ensure_ascii=False))
     else:
@@ -28,4 +34,4 @@ def main(argv=None):
             if len(res) > 1:
                 print(f"== {p}")
             print("\n".join(l["text"] for l in r))
-    return 0
+    return 1 if bad else 0

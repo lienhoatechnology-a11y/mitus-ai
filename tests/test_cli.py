@@ -32,3 +32,10 @@ def test_text(capsys):
 def test_json(capsys):
     code, out, _ = run(capsys, CARD, "--json")
     assert code == 0 and len(json.loads(out)[CARD]) == 7
+
+
+def test_bad_image_does_not_stop_the_rest(capsys, tmp_path):
+    (tmp_path / "hong.png").write_bytes(b"x")
+    code, out, err = run(capsys, tmp_path / "hong.png", tmp_path / "khong_co.png", CARD, "--json")
+    assert code == 1 and list(json.loads(out)) == [CARD]
+    assert "hong.png" in err and "khong_co.png" in err

@@ -1,0 +1,81 @@
+"""Máy chủ HTTP nhỏ: POST /read với thân là tệp ảnh -> JSON.  python -m mitus.serve [--port 8765]
+
+    curl --data-binary @anh.png http://127.0.0.1:8765/read
+"""
+import argparse
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = 30                                             # khách gửi quá chậm thì ngắt
+    unread = 0
+
+    def reply(self, code, data):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        if code >= 400:
+            self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+        if code >= 400:
+            self.linger()
+
+    def linger(self):
+        """Nhận nốt phần thân chưa đọc rồi mới đóng; đóng ngay thì bên gọi thấy lỗi mạng thay vì mã lỗi."""
+        self.close_connection, left = True, min(self.unread, 64 << 20)
+        try:
+            while left > 0 and (got := len(self.rfile.read1(min(left, 1 << 16)))):
+                left -= got
+        except OSError:                                      # bên gọi đã đóng trước
+            pass
+
+    def body(self, size):
+        self.unread = 0
+        return self.rfile.read(size)
+
+    def do_POST(self):
+        n = self.headers.get("Content-Length") or ""
+        self.unread = int(n) if n.isdecimal() else 0
+        if self.path != "/read":
+            return self.reply(404, {"error": "chỉ có POST /read"})
+        size = int(self.headers.get("Content-Length") or 0)
+        try:
+            lines = self.server.ocr.read(self.body(size))
+        except ValueError as e:
+            return self.reply(400, {"error": str(e)})
+        self.reply(200, {"lines": lines, "ms": round(self.server.ocr.timing["total"], 1)})
+
+
+def make_server(ocr, host="127.0.0.1", port=8765):
+    s = ThreadingHTTPServer((host, port), Handler)
+    s.daemon_threads = True
+    s.ocr = ocr
+    return s
+
+
+def main(argv=None):
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(prog="mitus.serve", description="Máy chủ OCR qua HTTP.")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"])
+    a = ap.parse_args(argv)
+    from .ocr import MitusOCR
+    ocr = MitusOCR(device=a.device).warmup()
+    s = make_server(ocr, a.host, a.port)
+    print(f"Mitus đang nghe ở http://{a.host}:{a.port} ({ocr.device})", flush=True)
+    try:
+        s.serve_forever()
+    except KeyboardInterrupt:
+        s.server_close()
+
+
+if __name__ == "__main__":
+    main()

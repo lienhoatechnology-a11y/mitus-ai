@@ -1,0 +1,42 @@
+import http.client
+import json
+import threading
+
+import pytest
+from conftest import SAMPLES
+
+from mitus.serve import make_server
+
+CARD = (SAMPLES / "05_danh_thiep.png").read_bytes()
+
+
+@pytest.fixture
+def start(ocr):
+    """start(**kw) mở máy chủ ở cổng trống, trả về hàm gọi call(method, path, body, headers) -> (mã, json)."""
+    opened = []
+
+    def go(**kw):
+        s = make_server(ocr, port=0, **kw)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        opened.append(s)
+
+        def call(method, path, body=None, headers={}):
+            c = http.client.HTTPConnection("127.0.0.1", s.server_address[1], timeout=60)
+            c.request(method, path, body, headers)
+            r = c.getresponse()
+            return r.status, json.loads(r.read())
+        call.server = s
+        return call
+    yield go
+    for s in opened:
+        s.shutdown(), s.server_close()
+
+
+def test_read(start):
+    call = start()
+    code, res = call("POST", "/read", CARD)
+    assert code == 200 and len(res["lines"]) == 7 and res["ms"] > 0
+    assert call("POST", "/read", b"khong phai anh")[0] == 400
+    assert call("POST", "/read", b"")[0] == 400
+    for _ in range(5):                                       # trả lỗi khi chưa đọc thân: bên gọi vẫn phải nhận được mã
+        assert call("POST", "/khac", CARD * 20)[0] == 404

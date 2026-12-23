@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.ckpt
+*.ckpt.tmp
+*.log
+*.tmp
+fonts.cache.txt

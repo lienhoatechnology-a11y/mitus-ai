@@ -1,0 +1,14 @@
+Getting Started with Your Coffee Grinder
+Thank you for choosing a manual grinder. Please read this page before
+first use, and keep it somewhere you can find it again.
+1. Clean the burrs
+Unscrew the lid, lift out the handle & brush away any loose dust.
+Never put metal parts in the dishwasher; they will rust quickly.
+2. Pick a grind size
+espresso = 8
+pour_over = 18
+french_press = 28
+Start in the middle of the range. If the cup tastes sour, go finer;
+if it tastes bitter, go coarser by 1-2 clicks.
+Need help?
+Write to support@example.com or call (555) 010-0199, Mon-Fri.

@@ -1,0 +1,32 @@
+BẢNG GIÁ DỊCH VỤ GIẶT LÀ
+Áp dụng từ ngày 01/06/2025
+Mã
+Dịch vụ
+Giá thường
+Giá hội viên
+GL01
+Giặt sấy quần áo (kg)
+25.000 ₫
+22.000 ₫
+GL02
+Là hơi áo sơ mi
+15.000 ₫
+12.500 ₫
+GL03
+Giặt khô áo vest
+90.000 ₫
+79.000 ₫
+GL04
+Giặt chăn bông 2 × 2,2 m
+120.000 ₫
+105.000 ₫
+GL05
+Tẩy vết ố cứng đầu
+45.000 ₫
+40.000 ₫
+GL06
+Vệ sinh giày thể thao
+60.000 ₫
+52.000 ₫
+* Giá đã gồm thuế GTGT 8%. Miễn phí giao nhận trong bán kính 3 km.
+* Đơn gấp trong 4 giờ: phụ thu 30%.

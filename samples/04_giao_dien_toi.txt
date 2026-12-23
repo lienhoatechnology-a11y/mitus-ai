@@ -1,0 +1,25 @@
+Bảng điều khiển
+Cập nhật lúc 16:05
+Làm mới
+Lượt truy cập
+Bộ nhớ đã dùng
+Tỉ lệ lỗi
+18,432
+6.2 / 16 GB
+0.37%
+16:04:51
+Sao lưu cơ sở dữ liệu hoàn tất
+Thành công
+16:02:18
+Không thể kết nối tới máy chủ dự phòng
+Lỗi
+15:58:07
+Dung lượng ổ đĩa còn dưới 15%
+Cảnh báo
+15:40:33
+Đã gửi 250 thông báo đẩy
+Thành công
+15:21:09
+Restarted worker process #4
+Thành công
+Xuất nhật ký

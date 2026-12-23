@@ -1,0 +1,153 @@
+"""Train Mitus AI.  python train.py rec --steps 24000   |   python train.py det --steps 6000"""
+import argparse
+import os
+import random
+import time
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from torch.utils.data import DataLoader, IterableDataset
+
+from mitus import synth
+from mitus.charset import decode, encode
+from mitus.model import MitusDet, MitusRec
+
+
+class Lines(IterableDataset):
+    def __init__(self, bs, train=True, seed=0):
+        self.bs, self.train, self.seed = bs, train, seed
+
+    def __iter__(self):
+        wi = torch.utils.data.get_worker_info()
+        s = self.seed + (wi.id if wi else 0)
+        random.seed(s), np.random.seed(s % 2**32)
+        fonts = synth.split_fonts(self.train)
+        while True:
+            n, ims, txt = random.choice([8, 16, 24, 32]), [], []
+            while len(ims) < self.bs:
+                p = random.choice(fonts)
+                t = synth.drawable(p, synth.text(random.randint(max(1, n // 3), n)))
+                if not t:
+                    continue
+                im = synth.line_image(t, p)
+                rep = sum(a == b for a, b in zip(t, t[1:]))
+                if im.shape[1] <= 448 and im.shape[1] // 4 > len(t) + rep:
+                    ims.append(im), txt.append(t)
+            W = (max(i.shape[1] for i in ims) + 31) // 32 * 32
+            x = torch.from_numpy(np.stack([synth.pad_width(i, W) for i in ims]))[:, None]
+            ids = [encode(t) for t in txt]
+            yield x, torch.tensor(sum(ids, [])), torch.tensor([len(i) for i in ids]), txt
+
+
+class Pages(IterableDataset):
+    def __init__(self, bs, train=True, seed=0):
+        self.bs, self.train, self.seed = bs, train, seed
+
+    def __iter__(self):
+        wi = torch.utils.data.get_worker_info()
+        s = self.seed + (wi.id if wi else 0)
+        random.seed(s), np.random.seed(s % 2**32)
+        fonts = synth.split_fonts(self.train)
+        while True:
+            p = [synth.page_image(fonts) for _ in range(self.bs)]
+            yield torch.from_numpy(np.stack([a for a, _ in p]))[:, None], torch.from_numpy(np.stack([m for _, m in p]))[:, None]
+
+
+def distance(a, b):
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (x != y))
+    return d[-1]
+
+
+def det_loss(o, y):
+    y = y.float() / 255
+    pos = y > .3
+    bce = F.binary_cross_entropy_with_logits(o, y, reduction="none")
+    neg = bce[~pos]
+    k = min(neg.numel(), int(max(3 * y.sum().item(), 1000)))
+    p = o.sigmoid()
+    dice = 1 - (2 * (p * y).sum() + 1) / (p.sum() + y.sum() + 1)
+    return bce[pos].sum() / pos.sum().clamp(min=1) + neg.topk(k)[0].mean() + bce.mean() + dice
+
+
+@torch.no_grad()
+def evaluate(kind, m, val, dev):
+    m.eval()
+    e = n = ok = tot = 0
+    for b in val:
+        with torch.autocast("cuda", torch.float16, enabled=dev == "cuda"):
+            o = m(b[0].to(dev).float() / 255).float()
+        if kind == "rec":
+            for ids, t in zip(o.argmax(-1).cpu().tolist(), b[3]):
+                p = decode(ids)[0]
+                e, n, ok, tot = e + distance(p, t), n + len(t), ok + (p == t), tot + 1
+        else:
+            p, y = o > 0, b[1].to(dev) > 127
+            e, n = e + (p & y).sum().item(), n + (p | y).sum().item()
+    m.train()
+    return (1 - e / n, f"ký tự đúng {100 * (1 - e / n):.2f}%  dòng đúng {100 * ok / tot:.2f}%") if kind == "rec" else (e / n, f"IoU {e / n:.4f}")
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("kind", choices=["rec", "det"])
+    a.add_argument("--steps", type=int, default=24000)
+    a.add_argument("--bs", type=int)
+    a.add_argument("--lr", type=float, default=2e-3)
+    a.add_argument("--workers", type=int, default=4)
+    a.add_argument("--resume", action="store_true", help="train tiếp lượt đang dở (weights/<kind>.ckpt)")
+    a.add_argument("--init", action="store_true", help="lượt mới, bắt đầu từ weights/<kind>.pt")
+    a = a.parse_args()
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    torch.backends.cudnn.benchmark = a.kind == "det"
+    bs = a.bs or (128 if a.kind == "rec" else 12)
+    m, DS = (MitusRec(), Lines) if a.kind == "rec" else (MitusDet(), Pages)
+    path = f"weights/{a.kind}.pt"
+    if a.init:
+        m.load_state_dict(torch.load(path, map_location="cpu"))
+    m.to(dev)
+    it = iter(DS(100 if a.kind == "rec" else 8, False, 777))
+    val = [next(it) for _ in range(20 if a.kind == "rec" else 10)]
+    seed = int(time.time())
+    dl = DataLoader(DS(bs, True, seed), batch_size=None, num_workers=a.workers, prefetch_factor=2, pin_memory=dev == "cuda")
+    opt = torch.optim.AdamW(m.parameters(), a.lr, weight_decay=.02)
+    sch = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.steps + 1, pct_start=.08)
+    sc = torch.amp.GradScaler(enabled=dev == "cuda")
+    best, run, t0, start, ck = -1, None, time.time(), 0, f"weights/{a.kind}.ckpt"
+    if a.resume and os.path.exists(ck):
+        c = torch.load(ck, map_location=dev)
+        m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict(c["sch"]), sc.load_state_dict(c["sc"])
+        best, start = c["best"], c["step"]
+    os.makedirs("weights", exist_ok=True)
+    for step, b in enumerate(dl, start + 1):
+        x = b[0].to(dev, non_blocking=True).float() / 255
+        with torch.autocast("cuda", torch.float16, enabled=dev == "cuda"):
+            o = m(x)
+        o = o.float()
+        if a.kind == "rec":
+            L = torch.full((o.shape[0],), o.shape[1], dtype=torch.long)
+            loss = F.ctc_loss(o.log_softmax(-1).transpose(0, 1), b[1].to(dev), L, b[2], zero_infinity=True)
+        else:
+            loss = det_loss(o, b[1].to(dev))
+        opt.zero_grad(set_to_none=True)
+        sc.scale(loss).backward()
+        sc.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(m.parameters(), 5)
+        sc.step(opt), sc.update(), sch.step()
+        if step % 100 == 0:
+            run = loss.item() if run is None else .8 * run + .2 * loss.item()
+        if step % 500 == 0 or step == a.steps:
+            v, msg = evaluate(a.kind, m, val, dev)
+            if v > best:
+                best = v
+                torch.save(m.state_dict(), path)
+            torch.save({"m": m.state_dict(), "opt": opt.state_dict(), "sch": sch.state_dict(), "sc": sc.state_dict(),
+                        "best": best, "step": step}, ck + ".tmp")
+            os.replace(ck + ".tmp", ck)
+            print(f"{a.kind} {step}/{a.steps} loss {run or 0:.4f}  {msg}  {(step - start) / (time.time() - t0):.1f} bước/s", flush=True)
+        if step >= a.steps:
+            break

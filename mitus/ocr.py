@@ -1,0 +1,157 @@
+"""Đọc chữ trong ảnh bằng ONNX Runtime (không cần torch)."""
+import math
+import os
+import time
+
+import cv2
+import numpy as np
+import onnxruntime as ort
+
+from .charset import decode
+
+EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}),
+      "dml": ("DmlExecutionProvider", {"performance_preference": "high_performance"}),
+      "cpu": ("CPUExecutionProvider", {})}
+WIDTHS = (96, 192, 320, 480, 640, 800)  # các bề rộng cố định khi chạy GPU
+BATCH = 8
+
+
+def to_gray(img):
+    if isinstance(img, (str, os.PathLike)):
+        path, img = img, cv2.imdecode(np.fromfile(img, np.uint8), cv2.IMREAD_GRAYSCALE)  # imread hỏng với đường dẫn có dấu
+        if img is None:
+            raise ValueError(f"Không đọc được ảnh: {path}")
+        return img
+    if hasattr(img, "convert"):
+        return np.asarray(img.convert("L"))
+    if img.ndim == 2:
+        return img
+    return cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)
+
+
+def find_lines(m, k):
+    """Bản đồ dò -> danh sách (tâm, (rộng, cao), góc độ) theo toạ độ ảnh gốc, đã xếp theo thứ tự đọc. k: pixel gốc / pixel map."""
+    m = m.astype(np.float32)
+    n, lab = cv2.connectedComponents((m > .5).astype(np.uint8), connectivity=8)
+    lab3 = cv2.dilate(lab.astype(np.float32), np.ones((3, 1), np.uint8)).astype(np.int32)    # thêm viền trên/dưới, nơi độ phủ < 0.5
+    yy, xx = np.nonzero((lab3 > 0) & (m > .05))
+    li, wt = lab3[yy, xx], m[yy, xx]
+    mass, sx, sy = (np.bincount(li, wt * v, n) for v in (1, xx + .5, yy + .5))
+    cs = cv2.findContours((m > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+    ang = []
+    for c in cs:
+        (w, h), a = cv2.minAreaRect(c)[1:]
+        if abs(a) > 45:                                      # quy ước góc khác nhau giữa các bản OpenCV
+            a, w, h = a - math.copysign(90, a), h, w
+        ang.append(a if w > 5 * h and w > 12 else None)      # dòng ngắn thì góc không tin được
+    long = [a for a in ang if a is not None]
+    page = float(np.median(long)) if long else 0.
+    out = []
+    for c, a in zip(cs, ang):
+        a = page if a is None else a
+        t = math.radians(a)
+        R = np.array([[math.cos(t), math.sin(t)], [-math.sin(t), math.cos(t)]])
+        p = (c[:, 0] + .5) @ R.T
+        lo, hi = p.min(0) - .5, p.max(0) + .5
+        w, h = hi - lo
+        if w * h < 2:
+            continue
+        i = lab[c[0, 0, 1], c[0, 0, 0]]                      # tổng độ phủ / bề rộng = chiều cao mịn hơn một ô
+        h = mass[i] / w * 2                                  # lõi cao 50%, thụt 0.25h mỗi đầu
+        mid = np.array([(lo[0] + hi[0]) / 2, (R @ np.array([sx[i], sy[i]]) / mass[i])[1]])
+        out.append((mid @ R * k, ((w + .5 * h + .24 * h) * k, h * 1.2 * k), a))  # thêm lề như line_image
+    t = math.radians(page)
+    y = lambda b: b[0][1] * math.cos(t) - b[0][0] * math.sin(t)
+    rows = []
+    for b in sorted(out, key=y):
+        if rows and y(b) - y(rows[-1][-1]) < .4 * min(b[1][1], rows[-1][-1][1][1]):
+            rows[-1].append(b)
+        else:
+            rows.append([b])
+    return [b for r in rows for b in sorted(r, key=lambda b: b[0][0])]
+
+
+def crop(g, box):
+    """Cắt một dòng từ ảnh gốc, nắn thẳng, đưa về cao 32."""
+    (w, h), t = box[1], math.radians(box[2])
+    u, v = np.array([math.cos(t), math.sin(t)]) * w / 2, np.array([-math.sin(t), math.cos(t)]) * h / 2
+    pts = np.float32([box[0] - u - v, box[0] + u - v, box[0] + u + v, box[0] - u + v])
+    w, h = max(1, round(w)), max(1, round(h))
+    dst = np.float32([[0, 0], [w, 0], [w, h], [0, h]]) - .5
+    a = cv2.warpPerspective(g, cv2.getPerspectiveTransform(pts - .5, dst), (w, h), borderMode=cv2.BORDER_REPLICATE)
+    return pts, cv2.resize(a, (max(8, round(w * 32 / h)), 32), interpolation=cv2.INTER_AREA if h > 32 else cv2.INTER_LINEAR)
+
+
+class MitusOCR:
+    def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960):
+        have = ort.get_available_providers()
+        if "CUDAExecutionProvider" in have and hasattr(ort, "preload_dlls"):
+            ort.preload_dlls()
+        self.weights, self.det_size, self.nets, self.timing = weights, det_size, {}, {}
+        for d in EP if device == "auto" else [device]:
+            if EP[d][0] not in have:
+                continue
+            self.ep, self.gpu = EP[d], d != "cpu"
+            self.device = self.net("rec", BATCH, 32, 320).get_providers()[0]
+            if self.device == EP[d][0]:                      # thiếu DLL thì onnxruntime lặng lẽ rơi về CPU
+                break
+            self.nets.clear()
+        else:
+            raise RuntimeError(f"Không chạy được trên {device}, onnxruntime chỉ có {have}")
+        self.lut = (np.arange(256) / 255).astype(np.float16 if self.gpu else np.float32)
+
+    def net(self, kind, n, h, w):
+        """GPU: mỗi shape một phiên với shape đóng cứng (DirectML nhanh gấp 2-4 lần shape động). CPU: một phiên động."""
+        key = (kind, n, h, w) if self.gpu else kind
+        if key not in self.nets:
+            o = ort.SessionOptions()
+            o.log_severity_level = 3
+            if self.gpu:
+                o.enable_mem_pattern = False                 # DirectML bắt buộc
+                for k, v in (("n", n), ("h", h), ("w", w)):
+                    o.add_free_dimension_override_by_name(k, v)
+            path = os.path.join(self.weights, kind + (".fp16.onnx" if self.gpu else ".onnx"))
+            self.nets[key] = ort.InferenceSession(path, o, [self.ep])
+        return self.nets[key]
+
+    def run(self, kind, x):
+        """x: uint8 [n, 1, h, w]"""
+        return self.net(kind, x.shape[0], *x.shape[2:]).run(None, {"x": self.lut[x]})
+
+    def detect(self, g):
+        H, W = g.shape
+        s = min(1, self.det_size / max(H, W))
+        h, w = max(1, round(H * s)), max(1, round(W * s))
+        q = 128 if self.gpu else 32                          # GPU: ít cỡ khác nhau hơn
+        x = np.full((-(-h // q) * q, -(-w // q) * q), np.median(g[::16, ::16]), np.uint8)
+        x[:h, :w] = cv2.resize(g, (w, h), interpolation=cv2.INTER_AREA) if s < 1 else g
+        return find_lines(self.run("det", x[None, None])[0][0, 0], 4 / s)
+
+    def recognize(self, ims):
+        """Danh sách ảnh xám cao 32 -> [(chữ, độ tin)]."""
+        out, order = [None] * len(ims), sorted(range(len(ims)), key=lambda i: ims[i].shape[1])
+        for k in range(0, len(ims), BATCH):
+            part = order[k:k + BATCH]
+            w = ims[part[-1]].shape[1]
+            W = next((v for v in WIDTHS if v >= w), -(-w // 320) * 320) if self.gpu else -(-w // 32) * 32
+            x = np.zeros((BATCH if self.gpu else len(part), 1, 32, W), np.uint8)
+            for r, i in zip(x, part):
+                a = ims[i]
+                r[0, :, :a.shape[1]], r[0, :, a.shape[1]:] = a, np.median(a[:, -1])   # như synth.pad_width
+            ids, probs = self.run("rec", x)
+            for i, a, p in zip(part, ids.tolist(), probs.tolist()):
+                out[i] = decode(a, p)
+        return out
+
+    def read(self, img):
+        t0 = time.perf_counter()
+        g = to_gray(img)
+        t1 = time.perf_counter()
+        boxes = self.detect(g)
+        t2 = time.perf_counter()
+        cut = [crop(g, b) for b in boxes]
+        res = [{"text": t, "conf": round(c, 4), "box": p.astype(float).round(1).tolist()}
+               for (p, _), (t, c) in zip(cut, self.recognize([a for _, a in cut])) if any(map(str.isalnum, t))]
+        t3 = time.perf_counter()
+        self.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t0) * 1e3}
+        return res

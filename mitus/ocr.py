@@ -11,6 +11,7 @@ import onnxruntime as ort
 
 from .charset import decode
 from .image import to_gray
+from .layout import group_rows
 
 EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}),
       "dml": ("DmlExecutionProvider", {"performance_preference": "high_performance"}),
@@ -53,15 +54,7 @@ def find_lines(m, k):
         h = mass[i] / w * 2                                  # lõi cao 50%, thụt 0.25h mỗi đầu
         mid = np.array([(lo[0] + hi[0]) / 2, (R @ np.array([sx[i], sy[i]]) / mass[i])[1]])
         out.append((mid @ R * k, ((w + .5 * h + .24 * h) * k, h * 1.2 * k), a))  # thêm lề như line_image
-    t = math.radians(page)
-    y = lambda b: b[0][1] * math.cos(t) - b[0][0] * math.sin(t)
-    rows = []
-    for b in sorted(out, key=y):
-        if rows and y(b) - y(rows[-1][-1]) < .4 * min(b[1][1], rows[-1][-1][1][1]):
-            rows[-1].append(b)
-        else:
-            rows.append([b])
-    return [b for r in rows for b in sorted(r, key=lambda b: b[0][0])]
+    return [b for r in group_rows(out, page) for b in r]
 
 
 def crop(g, box):

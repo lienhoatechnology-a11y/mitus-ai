@@ -96,3 +96,8 @@ def test_tsv(capsys, tmp_path):
     run(capsys, CARD, CARD, "-f", "tsv", "-o", tmp_path / "a.tsv")
     raw = (tmp_path / "a.tsv").read_bytes()
     assert raw.startswith(b"\xef\xbb\xbfimage\trow") and raw.count(b"\n") == 1 + 14
+
+
+def test_hocr(capsys):
+    from xml.etree import ElementTree
+    assert ElementTree.fromstring(run(capsys, CARD, "-f", "hocr")[1].encode())

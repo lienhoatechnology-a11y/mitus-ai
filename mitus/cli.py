@@ -14,8 +14,8 @@ def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
     ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
-    ap.add_argument("-f", "--format", choices=["text", "json", "jsonl", "tsv"], default="text",
-                    help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel")
+    ap.add_argument("-f", "--format", choices=["text", "json", "jsonl", "tsv", "hocr"], default="text",
+                    help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel; hocr: chuẩn hOCR")
     ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
@@ -41,7 +41,7 @@ def main(argv=None):
             s.reconfigure(encoding="utf-8")
     a = parser().parse_args(argv)
     from .image import pages
-    from .output import STREAM, TSV_HEAD
+    from .output import STREAM, TSV_HEAD, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
     res, bad, files = {}, 0, expand(a.images, a.recursive)
@@ -60,12 +60,14 @@ def main(argv=None):
                         out.write(STREAM[a.format](name, r, g.shape, len(files) > 1 or n > 1))
                         out.flush()
                     else:
-                        res[name] = r
+                        res[name] = r, g.shape
             except (OSError, ValueError) as e:
                 bad += 1
                 print(f"mitus: {p}: {e}", file=sys.stderr)
                 if a.format == "jsonl":
                     print(json.dumps({"image": p, "error": str(e)}, ensure_ascii=False), file=out, flush=True)
         if a.format == "json":
-            print(json.dumps(res, ensure_ascii=False), file=out)
+            print(json.dumps({k: r for k, (r, _) in res.items()}, ensure_ascii=False), file=out)
+        elif a.format == "hocr":
+            out.write(hocr([(k, *v) for k, v in res.items()]))
     return 1 if bad else 0

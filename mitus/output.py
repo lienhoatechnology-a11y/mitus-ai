@@ -1,6 +1,7 @@
 """Chuyển kết quả của MitusOCR.read() sang các định dạng khác."""
 import json
 import math
+from xml.sax.saxutils import escape
 
 
 def as_text(name, res, size, many):
@@ -27,3 +28,19 @@ def as_tsv(name, res, size, many):
 
 
 STREAM = {"text": as_text, "jsonl": as_jsonl, "tsv": as_tsv}                # ghi được ngay sau mỗi ảnh
+
+
+def hocr(pages):
+    """pages: [(tên, kết quả, (cao, rộng))] -> một tài liệu hOCR. Có "words" trong kết quả thì xuất tới từng từ."""
+    bbox = lambda b: "bbox %d %d %d %d" % ((r := rect(b))[0], r[1], r[0] + r[2], r[1] + r[3])
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<html xmlns="http://www.w3.org/1999/xhtml" lang="vi"><head><title></title>',
+           '<meta name="ocr-system" content="mitus"/><meta name="ocr-capabilities" content="ocr_page ocr_line ocrx_word"/></head><body>']
+    for n, (name, res, size) in enumerate(pages, 1):
+        out.append(f"<div class='ocr_page' id='page_{n}' title='image &quot;{escape(name, {chr(39): "&#39;", chr(34): "&#34;"})}&quot;; bbox 0 0 {size[1]} {size[0]}'>".replace("'image \"", "'image \""))
+        for i, r in enumerate(res):
+            words = r.get("words") or [r]
+            out.append(f"<span class='ocr_line' id='line_{n}_{i}' title='{bbox(r['box'])}'>" + " ".join(
+                f"<span class='ocrx_word' id='word_{n}_{i}_{k}' title='{bbox(w['box'])}; x_wconf {round(w['conf'] * 100)}'>{escape(w['text'])}</span>"
+                for k, w in enumerate(words)) + "</span><br/>")
+        out.append("</div>")
+    return "\n".join(out) + "\n</body></html>\n"

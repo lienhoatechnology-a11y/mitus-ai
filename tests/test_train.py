@@ -31,3 +31,13 @@ def ckpt(d):
 def test_saves_beside_the_script(go):
     d = go([.5], "--steps", 2)
     assert (d / "rec.pt").exists() and ckpt(d)["step"] == 2 and ckpt(d)["best"] == .5
+
+
+def test_never_replaces_better_weights(go):
+    d = go([.5], "--steps", 1)
+    old = (d / "rec.pt").read_bytes()
+    (d / "rec.ckpt").unlink()
+    go([.9, .4], "--steps", 1, "--resume")                   # như người mới tải repo về rồi chạy lệnh trong README
+    assert (d / "rec.pt").read_bytes() == old
+    go([.4, .6], "--steps", 1, "--init")
+    assert (d / "rec.pt").read_bytes() != old

@@ -101,6 +101,17 @@ def evaluate(kind, m, val, dev):
 WEIGHTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "weights")
 
 
+def held(kind, path, val, dev):
+    """Điểm của trọng số đang có trong path, -1 nếu chưa có. Chỉ được ghi đè khi vượt điểm này."""
+    if not os.path.exists(path):
+        return -1
+    m = MitusRec() if kind == "rec" else MitusDet()
+    m.load_state_dict(torch.load(path, map_location="cpu"))
+    v, msg = evaluate(kind, m.to(dev), val, dev)
+    print(f"{path} đang có: {msg}. Chỉ ghi đè khi tốt hơn.", flush=True)
+    return v
+
+
 def main(argv=None):
     a = argparse.ArgumentParser()
     a.add_argument("kind", choices=["rec", "det"])
@@ -125,11 +136,11 @@ def main(argv=None):
     opt = torch.optim.AdamW(m.parameters(), a.lr, weight_decay=.02)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.steps + 1, pct_start=.08)
     sc = torch.amp.GradScaler(enabled=dev == "cuda")
-    best, run, t0, start, ck = -1, None, time.time(), 0, os.path.join(WEIGHTS, f"{a.kind}.ckpt")
+    best, run, t0, start, ck = held(a.kind, path, val, dev), None, time.time(), 0, os.path.join(WEIGHTS, f"{a.kind}.ckpt")
     if a.resume and os.path.exists(ck):
         c = torch.load(ck, map_location=dev)
         m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict(c["sch"]), sc.load_state_dict(c["sc"])
-        best, start = c["best"], c["step"]
+        start = c["step"]
     os.makedirs(WEIGHTS, exist_ok=True)
     for step, b in enumerate(dl, start + 1):
         x = b[0].to(dev, non_blocking=True).float() / 255

@@ -121,7 +121,7 @@ def main(argv=None):
     m.to(dev)
     val = val_set(a.kind)
     seed = int(time.time())
-    dl = DataLoader(DS(bs, True, seed), batch_size=None, num_workers=a.workers, prefetch_factor=2, pin_memory=dev == "cuda")
+    dl = DataLoader(DS(bs, True, seed), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None, pin_memory=dev == "cuda")
     opt = torch.optim.AdamW(m.parameters(), a.lr, weight_decay=.02)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.steps + 1, pct_start=.08)
     sc = torch.amp.GradScaler(enabled=dev == "cuda")

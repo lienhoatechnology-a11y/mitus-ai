@@ -19,7 +19,7 @@ def go(tmp_path, monkeypatch):
     def run(scores, *args):
         it = iter(scores)
         monkeypatch.setattr(train, "evaluate", lambda *a: (next(it), "điểm giả"))
-        train.main(["rec", "--bs", "2", "--workers", "1", *map(str, args)])
+        train.main(["rec", "--bs", "2", "--workers", "0", *map(str, args)])
         return tmp_path
     return run
 

@@ -4,6 +4,7 @@ import os
 import threading
 import time
 from collections import OrderedDict
+from itertools import groupby
 
 import cv2
 import numpy as np
@@ -281,6 +282,10 @@ class MitusOCR:
             r["box"] = (r["box"] + np.array([x0, y0])).round(1).tolist()
         self._local.timing["total"] = (time.perf_counter() - t0) * 1e3
         return res
+
+    def read_text(self, img, **kw):
+        """Như read() nhưng trả về một chuỗi: mỗi hàng một dòng, các ô cùng hàng cách nhau bằng tab."""
+        return "\n".join("\t".join(r["text"] for r in row) for _, row in groupby(self.read(img, **kw), key=lambda r: r["row"]))
 
     def _read(self, g, group, min_conf, symbols, words):
         t1 = time.perf_counter()

@@ -157,3 +157,9 @@ def test_words(ocr, bill):
     w = np.array(line["words"][1]["box"])                    # đọc lại đúng vùng của từ "12"
     x, y = w.min(0).astype(int)
     assert "12" in " ".join(texts(ocr.read(bill, region=(x, y, *(np.ptp(w, 0).astype(int) + 1)))))
+
+
+def test_read_text(ocr, bill):
+    lines = ocr.read_text(bill).split("\n")
+    assert "Nước mắm cốt 500ml\t1\t65.000\t65.000" in lines
+    assert ocr.read_text(np.full((99, 99), 255, np.uint8)) == ""

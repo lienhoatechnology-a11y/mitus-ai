@@ -88,9 +88,13 @@ class MitusOCR:
             if EP[d][0] not in have:
                 continue
             self.ep, self.gpu = EP[d], d != "cpu"
-            self.device = self.net("rec", BATCH, 32, 320).get_providers()[0]
-            if self.device == EP[d][0]:                      # thiếu DLL thì onnxruntime lặng lẽ rơi về CPU
-                break
+            try:
+                self.device = self.net("rec", BATCH, 32, 320).get_providers()[0]
+                if self.device == EP[d][0]:                  # thiếu DLL thì onnxruntime lặng lẽ rơi về CPU
+                    break
+            except Exception:                                # onnxruntime không có lớp lỗi chung nào khác
+                if device != "auto":
+                    raise
             self.nets.clear()
         else:
             raise RuntimeError(f"Không chạy được trên {device}, onnxruntime chỉ có {have}")

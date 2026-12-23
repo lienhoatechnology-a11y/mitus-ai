@@ -46,3 +46,27 @@ def test_missing_weights(tmp_path):
 def test_det_size(n):
     with pytest.raises(ValueError, match="det_size"):
         MitusOCR(device="cpu", det_size=n)
+
+
+def fake_gpu(monkeypatch, fail):
+    """Máy có DirectML nhưng fail(path) quyết định phiên GPU nào hỏng. Phiên GPU còn lại chạy thật trên CPU."""
+    class Session:
+        def __init__(self, path, opts, dml):
+            if dml and fail(str(path)):
+                raise RuntimeError("DML hỏng giả lập")
+            self.s, self.dml = REAL(path, opts, ["CPUExecutionProvider"]), dml
+            self.run = self.s.run
+
+        def get_providers(self):
+            return ["DmlExecutionProvider"] if self.dml else self.s.get_providers()
+    monkeypatch.setattr(mod.ort, "get_available_providers", lambda: ["DmlExecutionProvider", "CPUExecutionProvider"])
+    return spy(monkeypatch, lambda p, o, ep: Session(p, o, "Dml" in str(ep)))
+
+
+def test_auto_falls_back_to_cpu(monkeypatch):
+    fake_gpu(monkeypatch, lambda path: True)
+    m = MitusOCR()
+    assert m.device == "CPUExecutionProvider" and not m.gpu
+    assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
+    with pytest.raises(RuntimeError):
+        MitusOCR(device="dml")

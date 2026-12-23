@@ -58,3 +58,10 @@ def test_min_accuracy(small):
     bench.main([*small, "--min-acc", ".9"])
     with pytest.raises(SystemExit, match="thấp hơn"):
         bench.main([*small, "--min-acc", ".9999"])
+
+
+def test_first_and_p95(tmp_path, capsys):
+    ms = iter([90., 5., 5., *range(1, 11)])
+    row = bench.bench("thử", lambda p: (["a"], next(ms)), [(tmp_path / "a.png", ["a"])], 10, 3)["images"][0]
+    assert row["first"] == 90 and row["ms"] == 5.5 and 9 < row["p95"] <= 10
+    assert "90.0 ms" in capsys.readouterr().out

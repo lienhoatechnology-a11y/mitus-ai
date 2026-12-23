@@ -64,7 +64,8 @@ def bench(name, read, data, runs, warmup=WARMUP, errors=False):
     E = C = X = N = 0
     all_ms, rows = [], []
     for path, gold in data:
-        for _ in range(warmup):  # mỗi cỡ ảnh mới đều phải khởi động lại
+        first = read(path)[1] if warmup else None
+        for _ in range(warmup - 1):  # mỗi cỡ ảnh mới đều phải khởi động lại
             read(path)
         res = [read(path) for _ in range(runs)]
         ms = statistics.median(r[1] for r in res)
@@ -76,8 +77,11 @@ def bench(name, read, data, runs, warmup=WARMUP, errors=False):
                 print(f"    nhãn: {g or '(không có)'}\n    đọc:  {p or '(sót)'}")
         E, C, X, N = E + err, C + chars, X + exact, N + len(gold)
         all_ms.append(ms)
-        rows.append({"image": path.name, "accuracy": round(1 - err / max(1, chars), 5), "exact": exact, "lines": len(gold), "ms": round(ms, 1)})
+        rows.append({"image": path.name, "accuracy": round(1 - err / max(1, chars), 5), "exact": exact, "lines": len(gold), "ms": round(ms, 1),
+                     "p95": round(float(np.percentile([r[1] for r in res], 95)), 1), "first": first and round(first, 1)})
     print(f"{'GỘP':<26}{1 - E / max(1, C):>9.2%}{f'{X}/{N} {X / max(1, N):.1%}':>17}{statistics.median(all_ms):>9.1f}")
+    if warmup:
+        print(f"Lần đọc đầu của mỗi ảnh: trung vị {statistics.median(r['first'] for r in rows):.1f} ms; p95 sau khởi động: {max(r['p95'] for r in rows):.1f} ms (ảnh chậm nhất)")
     return {"name": name, "accuracy": round(1 - E / max(1, C), 5), "exact": X, "lines": N, "ms": round(statistics.median(all_ms), 1), "images": rows}
 
 

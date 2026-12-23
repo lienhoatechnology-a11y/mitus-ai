@@ -17,6 +17,17 @@ def _decode(buf, name):
     return img
 
 
+def _to_u8(a):
+    """Đưa mảng về uint8 0..255."""
+    if a.dtype == np.uint8:
+        return a
+    a = a.astype(np.float32)
+    top = float(a.max())
+    if top > 255:                            # ảnh 10/12/16 bit
+        a = a * (255 / top)
+    return np.clip(a, 0, 255).round().astype(np.uint8)
+
+
 def to_gray(img):
     if isinstance(img, (str, os.PathLike)):
         return _decode(np.fromfile(img, np.uint8), os.fspath(img))   # imread hỏng với đường dẫn có dấu
@@ -30,6 +41,7 @@ def to_gray(img):
         raise TypeError(f"Ảnh phải là đường dẫn, bytes, tệp đang mở, mảng numpy hoặc ảnh PIL, đang nhận {type(img).__name__}")
     if img.ndim not in (2, 3) or not img.size:
         raise ValueError(f"Mảng ảnh phải là [cao, rộng] hoặc [cao, rộng, kênh] và không rỗng, đang nhận {img.shape}")
+    img = _to_u8(img)
     if img.ndim == 2:
         return img
     if img.shape[2] == 1:

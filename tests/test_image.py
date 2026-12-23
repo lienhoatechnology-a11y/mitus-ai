@@ -75,3 +75,8 @@ def test_channels(bill):
     assert close(to_gray(np.dstack([bill] * 3)), bill)
     with pytest.raises(ValueError, match="transpose"):
         to_gray(np.stack([bill] * 3))
+
+
+def test_16_bit(bill):
+    assert close(to_gray(bill.astype(np.uint16) * 257), bill)
+    assert close(to_gray(bill.astype(np.int64)), bill)      # số nguyên rộng nhưng vẫn là 0..255

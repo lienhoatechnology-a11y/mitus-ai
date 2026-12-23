@@ -33,6 +33,9 @@ def parser():
     ap.add_argument("--region", type=int, nargs=4, metavar=("X", "Y", "RỘNG", "CAO"), help="chỉ đọc vùng này của ảnh")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
     ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò, giảm để nhanh hơn khi chữ to (mặc định 960)")
+    ap.add_argument("--threads", type=int, default=0, help="số luồng CPU, 0 là tự chọn")
+    ap.add_argument("--device-id", type=int, help="chọn GPU khi máy có nhiều card")
+    ap.add_argument("--weights", help="thư mục trọng số khác")
     return ap
 
 
@@ -78,7 +81,7 @@ def main(argv=None):
     from .image import pages
     from .output import STREAM, TSV_HEAD, draw, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
-    ocr = MitusOCR(device=a.device, det_size=a.det_size)
+    ocr = MitusOCR(weights=a.weights, device=a.device, det_size=a.det_size, threads=a.threads, device_id=a.device_id)
     source = lambda p: clipboard() if a.clipboard and p == "clipboard" else sys.stdin.buffer.read() if p == "-" else p
     opts = dict(min_conf=a.min_conf, symbols=a.symbols, rotate=a.rotate, words=a.words, region=a.region, order="columns" if a.columns else "rows")
     res, bad, files = {}, 0, expand(a.images, a.recursive) + ["clipboard"] * a.clipboard

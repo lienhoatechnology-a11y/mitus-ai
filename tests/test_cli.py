@@ -149,3 +149,8 @@ def test_usage(capsys):
             main(args)
         out = capsys.readouterr()
         assert e.value.code == code and text in out.out + out.err
+
+
+def test_engine_options(capsys, shared_model):
+    run(capsys, CARD, "--threads", 2, "--device-id", 1, "--weights", "w", "--device", "cpu", "--det-size", 640)
+    assert shared_model == [dict(weights="w", device="cpu", det_size=640, threads=2, device_id=1)]

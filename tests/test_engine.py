@@ -1,0 +1,26 @@
+"""Phần chọn thiết bị và quản lý phiên của MitusOCR. GPU được giả lập để chạy được trên mọi máy."""
+import onnxruntime as ort
+import pytest
+from conftest import SAMPLES
+
+import mitus.ocr as mod
+from mitus.ocr import MitusOCR
+
+REAL = ort.InferenceSession
+
+
+def spy(monkeypatch, make=None):
+    """Ghi lại mọi phiên được mở: [(tên tệp, SessionOptions, providers)]."""
+    log = []
+
+    def session(path, opts, providers, **kw):
+        log.append((str(path), opts, providers))
+        return make(path, opts, providers) if make else REAL(path, opts, ["CPUExecutionProvider"])
+    monkeypatch.setattr(mod.ort, "InferenceSession", session)
+    return log
+
+
+def test_cpu_does_not_spin(monkeypatch):
+    log = spy(monkeypatch)
+    MitusOCR(device="cpu")
+    assert all(o.get_session_config_entry("session.intra_op.allow_spinning") == "0" for _, o, _ in log)

@@ -94,6 +94,8 @@ class MitusOCR:
         if key not in self.nets:
             o = ort.SessionOptions()
             o.log_severity_level = 3
+            if not self.gpu:
+                o.add_session_config_entry("session.intra_op.allow_spinning", "0")
             if self.gpu:
                 o.enable_mem_pattern = False                 # DirectML bắt buộc
                 for k, v in (("n", n), ("h", h), ("w", w)):

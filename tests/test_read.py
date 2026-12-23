@@ -174,3 +174,10 @@ def test_read_lines(ocr, bill):
     got = [t for t, _ in ocr.read_lines(cuts)]
     assert sum(a == b for a, b in zip(got, texts(res))) >= len(res) - 2
     assert ocr.read_lines([]) == []
+
+
+def test_timing(ocr, bill):
+    ocr.read(bill)
+    t = ocr.timing
+    assert set(t) == {"load", "det", "crop", "rec", "total"} and all(v > 0 for v in t.values())
+    assert sum(v for k, v in t.items() if k != "total") <= t["total"] * 1.001

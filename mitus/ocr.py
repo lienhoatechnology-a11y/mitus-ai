@@ -163,7 +163,7 @@ class MitusOCR:
 
     @property
     def timing(self):
-        """Thời gian (ms) của lần read() gần nhất trên luồng đang gọi."""
+        """Thời gian (ms) của lần read() gần nhất trên luồng đang gọi: load, det, crop, rec, total."""
         return getattr(self._local, "timing", {})
 
     def net(self, kind, n, h, w):
@@ -272,6 +272,8 @@ class MitusOCR:
             raise ValueError(f"region {tuple(region)} nằm ngoài ảnh rộng {g.shape[1]}, cao {g.shape[0]}")
         g = g[y0:y0 + h, x0:x0 + w]
         opts = group, min_conf, symbols, words
+        self._local.timing = {}
+        load = time.perf_counter() - t0
         res = self._read(g, *opts)
         if rotate and trust(res) < .9:                       # đúng chiều thì độ tin luôn trên 0,95
             turned = [(res, 0)] + [(self._read(np.rot90(g, k), *opts), k) for k in (2, 1, 3)]
@@ -280,7 +282,7 @@ class MitusOCR:
                 r["box"] = unturn(r["box"], k, *g.shape)
         for r in with_words(res):
             r["box"] = (r["box"] + np.array([x0, y0])).round(1).tolist()
-        self._local.timing["total"] = (time.perf_counter() - t0) * 1e3
+        self._local.timing |= {"load": load * 1e3, "total": (time.perf_counter() - t0) * 1e3}
         return res
 
     def read_text(self, img, **kw):
@@ -300,11 +302,12 @@ class MitusOCR:
         rows = [(i, b) for i, r in enumerate(group(self.detect(g))) for b in r]
         t2 = time.perf_counter()
         cut = [crop(g, b) for _, b in rows]
+        t3 = time.perf_counter()
         slab = lambda p, a, b: np.stack([p[0] + (p[1] - p[0]) * a, p[0] + (p[1] - p[0]) * b, p[3] + (p[2] - p[3]) * b, p[3] + (p[2] - p[3]) * a])
         res = [{"text": t, "conf": round(c, 4), "row": i, "box": p.astype(float)}
                | ({"words": [{"text": s, "conf": round(q, 4), "box": slab(p.astype(float), u, v)} for s, q, u, v in more[0]]} if words else {})
                for (i, _), (p, _), (t, c, *more) in zip(rows, cut, self.recognize([a for _, a in cut], words))
                if round(c, 4) >= min_conf and t and (symbols or any(map(str.isalnum, t)))]
-        t3 = time.perf_counter()
-        self._local.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t1) * 1e3}
+        spent = {"det": t2 - t1, "crop": t3 - t2, "rec": time.perf_counter() - t3}
+        self._local.timing = {k: self._local.timing.get(k, 0) + v * 1e3 for k, v in spent.items()}
         return res

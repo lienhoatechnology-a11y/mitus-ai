@@ -4,6 +4,7 @@ import contextlib
 import glob
 import json
 import os
+import re
 import sys
 
 
@@ -18,6 +19,7 @@ def parser():
                     help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel; hocr: chuẩn hOCR")
     ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
+    ap.add_argument("--draw", metavar="THƯ_MỤC", help="lưu thêm ảnh có khung quanh từng dòng vào thư mục này")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
     ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò, giảm để nhanh hơn khi chữ to (mặc định 960)")
     return ap
@@ -35,13 +37,22 @@ def expand(items, deep=False):
     return out
 
 
+def name_for(p, files):
+    """Tên tệp kết quả của ảnh p. Giữ đuôi ảnh, và cả đường dẫn khi hai thư mục có ảnh trùng tên, để không đè nhau."""
+    base = os.path.basename(p)
+    same = sum(os.path.basename(f) == base for f in files) > 1
+    return re.sub(r"[\\/:]+", "_", os.path.normpath(p)).strip("_.") if same else base
+
+
 def main(argv=None):
     for s in (sys.stdout, sys.stderr):                       # cmd cũ của Windows không in được tiếng Việt
         if hasattr(s, "reconfigure"):
             s.reconfigure(encoding="utf-8")
     a = parser().parse_args(argv)
+    import cv2
+
     from .image import pages
-    from .output import STREAM, TSV_HEAD, hocr
+    from .output import STREAM, TSV_HEAD, draw, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
     res, bad, files = {}, 0, expand(a.images, a.recursive)
@@ -56,6 +67,10 @@ def main(argv=None):
                 for n, g in enumerate(pages(p), 1):
                     name = f"{p}#{n}" if n > 1 else p
                     r = ocr.read(g)
+                    if a.draw:
+                        os.makedirs(a.draw, exist_ok=True)
+                        base = name_for(p, files) + (f"_{n}" if n > 1 else "")
+                        cv2.imencode(".png", draw(g, r))[1].tofile(os.path.join(a.draw, base + ".png"))   # imwrite hỏng với tên có dấu
                     if a.format in STREAM:
                         out.write(STREAM[a.format](name, r, g.shape, len(files) > 1 or n > 1))
                         out.flush()

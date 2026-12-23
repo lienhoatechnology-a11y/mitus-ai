@@ -101,3 +101,17 @@ def test_tsv(capsys, tmp_path):
 def test_hocr(capsys):
     from xml.etree import ElementTree
     assert ElementTree.fromstring(run(capsys, CARD, "-f", "hocr")[1].encode())
+
+
+def test_draw(capsys, tmp_path):
+    from PIL import Image
+    shutil.copy(CARD, tmp_path / "danh thiếp.png")
+    run(capsys, tmp_path / "danh thiếp.png", "--draw", tmp_path / "khung")
+    with Image.open(tmp_path / "khung" / "danh thiếp.png.png") as im:
+        assert im.size == (700, 400) and len(im.convert("RGB").getcolors(1 << 24)) > 256
+
+
+def test_same_name_in_two_folders():
+    from mitus.cli import name_for
+    files = ["a/1.png", "b/1.png", "b/1.jpg"]
+    assert [name_for(f, files) for f in files] == ["a_1.png", "b_1.png", "1.jpg"]

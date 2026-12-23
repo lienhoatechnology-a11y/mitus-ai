@@ -44,3 +44,13 @@ def hocr(pages):
                 for k, w in enumerate(words)) + "</span><br/>")
         out.append("</div>")
     return "\n".join(out) + "\n</body></html>\n"
+
+
+def draw(g, res):
+    """Ảnh màu BGR có khung quanh từng dòng: xanh khi độ tin từ 0,9, cam khi thấp hơn."""
+    import cv2
+    import numpy as np
+    out, px = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), max(1, round(max(g.shape) / 700))
+    for r in res:
+        cv2.polylines(out, [np.int32(np.round(r["box"]))], True, (60, 160, 0) if r["conf"] >= .9 else (0, 110, 255), px, cv2.LINE_AA)
+    return out

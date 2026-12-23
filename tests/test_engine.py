@@ -35,3 +35,8 @@ def test_threads(monkeypatch):
 def test_unknown_device():
     with pytest.raises(ValueError, match="auto, cuda, dml, cpu"):
         MitusOCR(device="gpu")
+
+
+def test_missing_weights(tmp_path):
+    with pytest.raises(FileNotFoundError, match="det.onnx"):
+        MitusOCR(weights=tmp_path, device="cpu")

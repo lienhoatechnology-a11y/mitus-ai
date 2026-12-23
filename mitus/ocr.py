@@ -74,6 +74,9 @@ class MitusOCR:
     def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960, threads=0):
         if device != "auto" and device not in EP:
             raise ValueError(f"device phải là auto, {', '.join(EP)}; đang nhận {device!r}")
+        for f in ("det.onnx", "rec.onnx"):
+            if not os.path.isfile(os.path.join(weights, f)):
+                raise FileNotFoundError(f"Thiếu trọng số {f} trong {os.path.abspath(weights)}")
         have = ort.get_available_providers()
         if "CUDAExecutionProvider" in have and hasattr(ort, "preload_dlls"):
             ort.preload_dlls()

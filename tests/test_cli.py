@@ -50,3 +50,12 @@ def test_streams_results(capsys, ocr, monkeypatch):
     monkeypatch.setattr(ocr, "read", spy)
     main([CARD, CARD])
     assert "XƯỞNG GỐM" in seen[1]
+
+
+def test_wildcard(capsys, tmp_path):
+    for n in ("b", "a", "[1]"):
+        shutil.copy(CARD, tmp_path / f"{n}.png")
+    code, out, _ = run(capsys, tmp_path / "[ab].png", tmp_path / "[1].png", "--json")
+    assert code == 0 and [k[-7:] for k in json.loads(out)] == [str(tmp_path / n)[-7:] for n in ("a.png", "b.png", "[1].png")]
+    code, _, err = run(capsys, tmp_path / "*.bmp")
+    assert code == 1 and "*.bmp" in err

@@ -13,3 +13,11 @@ def test_score():
     assert bench.score(["b", "a"], ["a", "b"]) == (0, 2)                 # không xét thứ tự
     assert bench.score(["abx"], ["abc", "de"]) == (3, 0)                 # sai 1, thiếu 2
     assert bench.score(["abc", "thừa"], ["abc"]) == (4, 1)
+
+
+def test_own_folder(tmp_path, capsys):
+    (tmp_path / "a.jpg").write_bytes(b"")
+    (tmp_path / "a.txt").write_text("Một\n\nHai  ba\n", "utf-8")
+    (tmp_path / "b.png").write_bytes(b"")
+    assert bench.load(tmp_path) == [(tmp_path / "a.jpg", ["Một", "Hai ba"])]
+    assert "b.png" in capsys.readouterr().err

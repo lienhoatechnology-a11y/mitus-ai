@@ -43,10 +43,13 @@ def score(pred, gold):
     return err, exact
 
 
-def load():
+def load(folder=SAMPLES):
     out = []
-    for f in sorted(SAMPLES.iterdir()):
-        if f.suffix.lower() in (".png", ".jpg", ".jpeg") and f.with_suffix(".txt").exists():
+    for f in sorted(Path(folder).iterdir()):
+        if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".heic"):
+            if not f.with_suffix(".txt").exists():
+                print(f"Bỏ qua {f.name}: chưa có {f.stem}.txt", file=sys.stderr)
+                continue
             out.append((f, [g for g in map(norm, f.with_suffix(".txt").read_text("utf-8").splitlines()) if g]))
     return out
 
@@ -99,13 +102,14 @@ def main():
     ap.add_argument("--device", default="auto", choices=["auto", "cuda", "dml", "cpu"])
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--easyocr", action="store_true", help="đo thêm EasyOCR (CPU, vi+en), 1 lượt mỗi ảnh")
+    ap.add_argument("--samples", default=SAMPLES, help="thư mục ảnh của bạn, mỗi ảnh kèm tệp .txt cùng tên, mỗi dòng chữ một dòng")
     a = ap.parse_args()
     if a.runs < 1:
         ap.error("--runs phải từ 1 trở lên")
     sys.stdout.reconfigure(encoding="utf-8")
-    data = load()
+    data = load(a.samples)
     if not data:
-        sys.exit("samples/ chưa có ảnh kèm nhãn")
+        sys.exit(f"{a.samples} chưa có ảnh kèm nhãn .txt")
     try:
         from mitus.ocr import MitusOCR
         m = MitusOCR(device=a.device, det_size=960)

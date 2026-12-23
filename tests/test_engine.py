@@ -87,3 +87,11 @@ def test_nan_gpu_is_skipped(monkeypatch):
     monkeypatch.setattr(mod.ort, "InferenceSession", session)
     m = MitusOCR()
     assert not m.gpu and "NaN" in m.why["dml"]
+
+
+def test_gpu_without_fp16_uses_fp32(monkeypatch):
+    log = fake_gpu(monkeypatch, lambda path: "fp16" in path)
+    m = MitusOCR()
+    assert m.gpu and not m.half
+    assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
+    assert not any("fp16" in p for p, *_ in log[1:])

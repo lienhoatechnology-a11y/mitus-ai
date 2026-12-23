@@ -85,12 +85,12 @@ class MitusOCR:
         self.weights, self.det_size, self.nets, self.timing = weights, det_size, {}, {}
         self.threads = threads                               # số luồng CPU, 0: để onnxruntime tự chọn
         why = {}
-        for d in EP if device == "auto" else [device]:
+        for d, half in [(d, h) for d in (EP if device == "auto" else [device]) for h in ((True, False) if d != "cpu" else (False,))]:
             if EP[d][0] not in have:
                 why[d] = f"onnxruntime đang cài không có {EP[d][0]}"
                 continue
-            self.ep, self.gpu = EP[d], d != "cpu"
-            self.lut = (np.arange(256) / 255).astype(np.float16 if self.gpu else np.float32)
+            self.ep, self.gpu, self.half = EP[d], d != "cpu", half
+            self.lut = (np.arange(256) / 255).astype(np.float16 if half else np.float32)
             try:
                 self.device = self.net("rec", BATCH, 32, 320).get_providers()[0]
                 if self.device != EP[d][0]:                  # thiếu DLL thì onnxruntime lặng lẽ rơi về CPU
@@ -119,7 +119,7 @@ class MitusOCR:
                 o.enable_mem_pattern = False                 # DirectML bắt buộc
                 for k, v in (("n", n), ("h", h), ("w", w)):
                     o.add_free_dimension_override_by_name(k, v)
-            path = os.path.join(self.weights, kind + (".fp16.onnx" if self.gpu else ".onnx"))
+            path = os.path.join(self.weights, kind + (".fp16.onnx" if self.half else ".onnx"))
             self.nets[key] = ort.InferenceSession(path, o, [self.ep], enable_fallback=0)
         return self.nets[key]
 

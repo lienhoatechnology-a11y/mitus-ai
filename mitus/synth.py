@@ -133,13 +133,15 @@ def list_fonts():
         if all(map(os.path.isfile, ok)):                     # rỗng hoặc có font vừa bị gỡ thì dò lại
             return ok
     cand = []
-    for d in ("C:/Windows/Fonts", os.path.expandvars("%LOCALAPPDATA%/Microsoft/Windows/Fonts"),
-              "/usr/share/fonts/**", "/Library/Fonts"):
+    home = os.path.expanduser("~")
+    for d in ("C:/Windows/Fonts", os.path.expandvars("%LOCALAPPDATA%/Microsoft/Windows/Fonts"), "/usr/share/fonts/**", "/usr/local/share/fonts/**",
+              home + "/.fonts/**", home + "/.local/share/fonts/**", "/Library/Fonts/**", "/System/Library/Fonts/**", home + "/Library/Fonts/**",
+              *(p + "/**" for p in os.environ.get("MITUS_FONTS", "").split(os.pathsep) if p)):
         for e in ("ttf", "otf", "ttc"):
             cand += glob.glob(f"{d}/*.{e}", recursive=True)
     probe = "ăâđêôơưẠạẤấẩẫậắằẳẵặẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ"
     ok = []
-    for f in cand:
+    for f in dict.fromkeys(cand):
         try:
             ft = ImageFont.truetype(f, 32)
             sig = lambda c: (ft.getmask(c).size, bytes(ft.getmask(c)))

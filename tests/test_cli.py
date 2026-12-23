@@ -126,3 +126,11 @@ def test_read_options(capsys, ocr, monkeypatch):
 
 def test_rows(capsys):
     assert "Nước mắm cốt 500ml\t1\t65.000\t65.000" in run(capsys, SAMPLES / "01_hoa_don.png", "--rows")[1].splitlines()
+
+
+def test_stdin(capsys, monkeypatch):
+    import io
+    import types
+    with open(CARD, "rb") as f:
+        monkeypatch.setattr("sys.stdin", types.SimpleNamespace(buffer=io.BytesIO(f.read())))
+    assert run(capsys, "-")[1].startswith("XƯỞNG GỐM")

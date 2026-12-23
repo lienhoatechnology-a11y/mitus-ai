@@ -13,7 +13,7 @@ EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".hei
 
 def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
-    ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png")
+    ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png; - là đọc từ stdin")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
     ap.add_argument("-f", "--format", choices=["text", "json", "jsonl", "tsv", "hocr"], default="text",
                     help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel; hocr: chuẩn hOCR")
@@ -72,7 +72,7 @@ def main(argv=None):
             out.write(TSV_HEAD)
         for p in files:
             try:
-                for n, g in enumerate(pages(p), 1):
+                for n, g in enumerate(pages(sys.stdin.buffer.read() if p == "-" else p), 1):
                     name = f"{p}#{n}" if n > 1 else p
                     r = ocr.read(g, **opts)
                     if a.draw:

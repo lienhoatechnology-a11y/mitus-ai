@@ -52,3 +52,10 @@ def test_resume_with_more_steps(go):
     go([.5], "--steps", 2)
     d = go([.5, .6], "--steps", 5, "--resume")
     assert ckpt(d)["step"] == 5 and ckpt(d)["sch"]["total_steps"] == 6
+
+
+def test_resume_when_finished(go, capsys):
+    d = go([.5], "--steps", 2)
+    before = (d / "rec.ckpt").read_bytes()
+    go([.5], "--steps", 2, "--resume")
+    assert "đã xong 2 bước" in capsys.readouterr().out and (d / "rec.ckpt").read_bytes() == before

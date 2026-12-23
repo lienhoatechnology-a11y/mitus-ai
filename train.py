@@ -143,6 +143,9 @@ def main(argv=None):
         c = torch.load(ck, map_location=dev)
         m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict({k: v for k, v in c["sch"].items() if k not in ("total_steps", "_schedule_phases")}), sc.load_state_dict(c["sc"])
         start = c["step"]
+    if start >= a.steps:
+        print(f"Lượt này đã xong {start} bước. Muốn train thêm thì tăng --steps.", flush=True)
+        return
     os.makedirs(WEIGHTS, exist_ok=True)
     for step, b in enumerate(dl, start + 1):
         x = b[0].to(dev, non_blocking=True).float() / 255

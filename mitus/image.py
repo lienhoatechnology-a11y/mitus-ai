@@ -5,12 +5,18 @@ import cv2
 import numpy as np
 
 
+def _decode(buf, name):
+    if not buf.size:
+        raise ValueError(f"Tệp ảnh rỗng (0 byte): {name}")
+    img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise ValueError(f"Không đọc được ảnh: {name}")
+    return img
+
+
 def to_gray(img):
     if isinstance(img, (str, os.PathLike)):
-        path, img = img, cv2.imdecode(np.fromfile(img, np.uint8), cv2.IMREAD_GRAYSCALE)  # imread hỏng với đường dẫn có dấu
-        if img is None:
-            raise ValueError(f"Không đọc được ảnh: {path}")
-        return img
+        return _decode(np.fromfile(img, np.uint8), os.fspath(img))   # imread hỏng với đường dẫn có dấu
     if hasattr(img, "convert"):
         return np.asarray(img.convert("L"))
     if img.ndim == 2:

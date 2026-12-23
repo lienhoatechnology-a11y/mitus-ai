@@ -8,25 +8,13 @@ import numpy as np
 import onnxruntime as ort
 
 from .charset import decode
+from .image import to_gray
 
 EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}),
       "dml": ("DmlExecutionProvider", {"performance_preference": "high_performance"}),
       "cpu": ("CPUExecutionProvider", {})}
 WIDTHS = (96, 192, 320, 480, 640, 800)  # các bề rộng cố định khi chạy GPU
 BATCH = 8
-
-
-def to_gray(img):
-    if isinstance(img, (str, os.PathLike)):
-        path, img = img, cv2.imdecode(np.fromfile(img, np.uint8), cv2.IMREAD_GRAYSCALE)  # imread hỏng với đường dẫn có dấu
-        if img is None:
-            raise ValueError(f"Không đọc được ảnh: {path}")
-        return img
-    if hasattr(img, "convert"):
-        return np.asarray(img.convert("L"))
-    if img.ndim == 2:
-        return img
-    return cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)
 
 
 def find_lines(m, k):

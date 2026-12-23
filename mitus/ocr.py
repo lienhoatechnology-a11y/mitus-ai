@@ -17,6 +17,7 @@ EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"})
       "cpu": ("CPUExecutionProvider", {})}
 WIDTHS = (96, 192, 320, 480, 640, 800)  # các bề rộng cố định khi chạy GPU
 BATCH = 8
+MIN_TEXT = 16  # chiều cao dòng (px ở ảnh dò) mà dưới mức đó thì dò bắt đầu sót
 MAX_NETS = 32  # số phiên GPU giữ lại, mỗi cỡ ảnh một phiên
 
 
@@ -207,7 +208,13 @@ class MitusOCR:
         s = min(1, self.det_size / max(g.shape))
         if self.tile and max(g.shape) > 2.5 * min(g.shape):  # ảnh dài: tính tỉ lệ theo cạnh ngắn
             s = min(1, self.det_size / min(g.shape))
-        return find_lines(self.heat(g, s), 4 / s)
+        if self.tile:
+            s = max(s, .25)                                  # nhỏ hơn nữa thì bản đồ dò chỉ còn nhiễu
+        while True:
+            boxes = find_lines(self.heat(g, s), 4 / s)
+            if s == 1 or not self.tile or boxes and np.median([b[1][1] for b in boxes]) * s >= MIN_TEXT:
+                return boxes
+            s = min(1, s * 2)
 
     def recognize(self, ims):
         """Danh sách ảnh xám cao 32 -> [(chữ, độ tin)]."""

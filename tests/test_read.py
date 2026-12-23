@@ -51,3 +51,15 @@ def test_long_screenshot(ocr, bill):
         assert len(ocr.read(np.tile(bill, (5, 1)))) < 5 * 41
     finally:
         ocr.tile = True
+
+
+def test_large_sheet_with_small_text(ocr, bill):
+    assert len(ocr.read(np.tile(bill, (3, 4)))) == 12 * 41
+
+
+def test_large_text_is_detected_once(ocr, bill, monkeypatch):
+    calls = []
+    heat = ocr.heat
+    monkeypatch.setattr(ocr, "heat", lambda g, s: calls.append(s) or heat(g, s))
+    big = cv2.resize(bill, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+    assert accuracy(ocr.read(big), "01_hoa_don") > .98 and len(calls) == 1

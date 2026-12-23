@@ -117,3 +117,30 @@ def test_two_column_page(ocr):
     assert got.index("Buổi sáng") < got.index("ngã ba") < got.index("Getting Started") < got.index("grind size")
     with pytest.raises(ValueError, match="order"):
         ocr.read(page, order="cot")
+
+
+@pytest.mark.parametrize("k", [1, 2, 3])
+def test_rotate(ocr, k):
+    from mitus.ocr import to_gray
+    g = to_gray(SAMPLES / "05_danh_thiep.png")
+    want = ocr.read(g)
+    got = ocr.read(np.rot90(g, k), rotate=True)
+    assert texts(got) == texts(want)
+    from mitus.ocr import unturn
+    for a, b in zip(got, want):                              # xoay ngược toạ độ phải trùng với ảnh đứng
+        assert np.abs(unturn(np.array(a["box"]), k, *g.shape) - b["box"]).max() < .2
+
+
+def test_rotate_prefers_more_text(ocr, monkeypatch):
+    line = lambda text, conf: [{"text": text, "conf": conf, "row": 0, "box": np.zeros((4, 2))}]
+    turns = iter([line("x" * 3, .6), line("x" * 27, .8), line("đọc đúng chiều nhưng ảnh mờ", .88), line("I", .95)])
+    monkeypatch.setattr(ocr, "_read", lambda *a: next(turns))
+    assert texts(ocr.read(np.zeros((9, 9), np.uint8), rotate=True)) == ["đọc đúng chiều nhưng ảnh mờ"]
+
+
+def test_rotate_costs_nothing_when_upright(ocr, bill, monkeypatch):
+    calls = []
+    detect = ocr.detect
+    monkeypatch.setattr(ocr, "detect", lambda g: calls.append(1) or detect(g))
+    ocr.read(bill, rotate=True)
+    assert len(calls) == 1

@@ -115,9 +115,13 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"])
     ap.add_argument("--max-mb", type=int, default=20, help="cỡ tệp tối đa")
+    ap.add_argument("--threads", type=int, default=0, help="số luồng CPU, 0 là tự chọn")
+    ap.add_argument("--device-id", type=int, help="chọn GPU khi máy có nhiều card")
+    ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò")
+    ap.add_argument("--weights", help="thư mục trọng số khác")
     a = ap.parse_args(argv)
     from .ocr import MitusOCR
-    ocr = MitusOCR(device=a.device).warmup()
+    ocr = MitusOCR(weights=a.weights, device=a.device, det_size=a.det_size, threads=a.threads, device_id=a.device_id).warmup()
     s = make_server(ocr, a.host, a.port, a.max_mb, os.environ.get("MITUS_TOKEN", ""))
     print(f"Mitus đang nghe ở http://{a.host}:{a.port} ({ocr.device})", flush=True)
     try:

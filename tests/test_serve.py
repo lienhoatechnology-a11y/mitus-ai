@@ -81,3 +81,13 @@ def test_busy(start):
     call.server.slots.release()
     assert call("POST", "/read", CARD)[0] == 200
     assert call("POST", "/read", b"x")[0] == 400 and call("POST", "/read", CARD)[0] == 200     # lỗi cũng phải trả chỗ
+
+
+def test_command_line(ocr, monkeypatch, capsys):
+    import mitus.ocr
+    from mitus import serve
+    made = []
+    monkeypatch.setattr(mitus.ocr, "MitusOCR", lambda **kw: made.append(kw) or ocr)
+    monkeypatch.setattr(serve.ThreadingHTTPServer, "serve_forever", lambda s: (_ for _ in ()).throw(KeyboardInterrupt))
+    serve.main(["--port", "0", "--threads", "4", "--det-size", "640"])
+    assert made == [dict(weights=None, device=None, det_size=640, threads=4, device_id=None)] and "đang nghe" in capsys.readouterr().out

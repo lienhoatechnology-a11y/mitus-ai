@@ -1,5 +1,6 @@
 """Bảng ký tự của Mitus AI: tiếng Việt đầy đủ dấu, ASCII và ký hiệu hay gặp. Chỉ số 0 là blank của CTC."""
 import string
+import unicodedata
 
 _VI = ("àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ")
 _SYM = "₫€£°–—“”‘’…•×±²³©®"
@@ -9,6 +10,10 @@ NUM_CLASSES = len(CHARS) + 1
 
 
 def encode(text):
+    text = unicodedata.normalize("NFC", text)                # macOS hay cho dấu tách rời khỏi chữ
+    bad = sorted(set(text) - CHAR2ID.keys())
+    if bad:
+        raise ValueError(f"Ký tự ngoài bảng chữ của Mitus: {' '.join(bad)}")
     return [CHAR2ID[c] for c in text]
 
 

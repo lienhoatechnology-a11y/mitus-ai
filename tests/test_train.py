@@ -73,3 +73,18 @@ def test_save_is_atomic(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         train.save({"a": 2}, str(p))
     assert p.read_bytes() == old
+
+
+def test_interrupt_keeps_progress(go, monkeypatch, capsys):
+    ctc, n = train.F.ctc_loss, []
+
+    def stop_at_4(*a, **kw):
+        n.append(1)
+        if len(n) == 4:
+            raise KeyboardInterrupt
+        return ctc(*a, **kw)
+    monkeypatch.setattr(train.F, "ctc_loss", stop_at_4)
+    d = go([], "--steps", 9)
+    assert ckpt(d)["step"] == 3 and "--resume" in capsys.readouterr().out
+    d = go([.5], "--steps", 5, "--resume")
+    assert ckpt(d)["step"] == 5

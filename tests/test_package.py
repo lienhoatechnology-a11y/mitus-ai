@@ -18,3 +18,11 @@ def test_public_names():
 def test_import_is_light():
     code = "import sys, mitus, mitus.charset; sys.exit('onnxruntime' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode == 0
+
+
+def test_project_file():
+    tomllib = pytest.importorskip("tomllib")
+    p = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))
+    mod, fn = p["project"]["scripts"]["mitus"].split(":")
+    assert callable(getattr(__import__(mod, fromlist=[fn]), fn))
+    assert (ROOT / p["tool"]["setuptools"]["package-dir"]["mitus.weights"] / "rec.onnx").exists()

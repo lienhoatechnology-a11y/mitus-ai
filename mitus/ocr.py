@@ -19,6 +19,7 @@ EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"})
       "cpu": ("CPUExecutionProvider", {})}
 WIDTHS = (96, 192, 320, 480, 640, 800)  # các bề rộng cố định khi chạy GPU
 BATCH = 8
+WEIGHTS = [os.path.join(os.path.dirname(os.path.abspath(__file__)), *p) for p in (("..", "weights"), ("weights",))]   # trong repo, hoặc trong gói đã cài
 MIN_TEXT = 16  # chiều cao dòng (px ở ảnh dò) mà dưới mức đó thì dò bắt đầu sót
 ZOOM_AREA = 1_500_000  # ảnh nhiều điểm ảnh hơn mức này thì không phóng đôi, tránh chạy quá lâu
 MAX_NETS = 32  # số phiên GPU giữ lại, mỗi cỡ ảnh một phiên
@@ -102,7 +103,7 @@ def unturn(p, k, h, w):
 
 class MitusOCR:
     def __init__(self, weights=None, device=None, det_size=960, threads=0, device_id=None, tile=True):
-        weights = weights or os.environ.get("MITUS_WEIGHTS") or os.path.join(os.path.dirname(__file__), "..", "weights")
+        weights = weights or os.environ.get("MITUS_WEIGHTS") or next(filter(os.path.isdir, WEIGHTS), WEIGHTS[0])
         device = device or os.environ.get("MITUS_DEVICE") or "auto"
         if device != "auto" and device not in EP:
             raise ValueError(f"device phải là auto, {', '.join(EP)}; đang nhận {device!r}")

@@ -111,3 +111,12 @@ def test_seed(go):
         runs.append(torch.load(d / "rec.pt"))
         (d / "rec.pt").unlink()
     assert all(torch.equal(v, runs[1][k]) for k, v in runs[0].items())
+
+
+def test_eval_only(go, capsys):
+    with pytest.raises(SystemExit, match="Không có"):
+        go([], "--eval")
+    d = go([.5], "--steps", 1)
+    old = (d / "rec.ckpt").read_bytes()
+    go([.5], "--eval")
+    assert "điểm giả" in capsys.readouterr().out and (d / "rec.ckpt").read_bytes() == old

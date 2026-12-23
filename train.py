@@ -127,6 +127,7 @@ def main(argv=None):
     a.add_argument("--workers", type=int, default=4)
     a.add_argument("--resume", action="store_true", help="train tiếp lượt đang dở (weights/<kind>.ckpt)")
     a.add_argument("--init", action="store_true", help="lượt mới, bắt đầu từ weights/<kind>.pt")
+    a.add_argument("--eval", action="store_true", help="chỉ chấm điểm weights/<kind>.pt rồi thoát")
     a.add_argument("--seed", type=int, help="cố định dữ liệu và khởi tạo để so sánh các lượt (mặc định: theo giờ)")
     a = a.parse_args(argv)
     if a.seed is not None:
@@ -140,6 +141,10 @@ def main(argv=None):
         m.load_state_dict(torch.load(path, map_location="cpu"))
     m.to(dev)
     val = val_set(a.kind)
+    if a.eval:
+        if held(a.kind, path, val, dev) < 0:
+            raise SystemExit(f"Không có {path}")
+        return
     seed = int(time.time()) if a.seed is None else a.seed
     dl = DataLoader(DS(bs, True, seed), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None, pin_memory=dev == "cuda")
     opt = torch.optim.AdamW(m.parameters(), a.lr, weight_decay=.02)

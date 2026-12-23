@@ -155,3 +155,15 @@ def test_session_cache_is_bounded(monkeypatch):
         m.net("rec", 8, 32, w)
     assert [k[3] for k in m.nets] == [96, 480, 640]          # 96 vừa dùng lại nên còn
     assert m.net("rec", 8, 32, 96) is first
+
+
+def test_recovers_from_lost_gpu(monkeypatch):
+    fake_gpu(monkeypatch, lambda path: "fp16" in path)
+    m = MitusOCR()
+    want = m.read(SAMPLES / "05_danh_thiep.png")
+
+    def dead(*a):
+        raise RuntimeError("DXGI_ERROR_DEVICE_REMOVED")
+    for s in m.nets.values():
+        s.run = dead
+    assert m.read(SAMPLES / "05_danh_thiep.png") == want

@@ -141,7 +141,11 @@ class MitusOCR:
         with self.lock:
             s = self.net(kind, shape[0], *shape[2:])
             if self.gpu:                                     # DirectML sập cả tiến trình nếu hai luồng cùng chạy
-                return s.run(None, x)
+                try:
+                    return s.run(None, x)
+                except Exception:                            # driver vừa khởi động lại: phiên cũ hỏng hết
+                    self.nets.clear()
+                    return self.net(kind, shape[0], *shape[2:]).run(None, x)
         return s.run(None, x)
 
     def detect(self, g):

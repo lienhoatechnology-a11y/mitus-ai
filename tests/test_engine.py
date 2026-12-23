@@ -95,3 +95,43 @@ def test_gpu_without_fp16_uses_fp32(monkeypatch):
     assert m.gpu and not m.half
     assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
     assert not any("fp16" in p for p, *_ in log[1:])
+
+
+def read_parallel(m, img, threads=6, times=3):
+    from concurrent.futures import ThreadPoolExecutor
+    want = [r["text"] for r in m.read(img)]
+    with ThreadPoolExecutor(threads) as ex:
+        for got in ex.map(lambda _: [r["text"] for r in m.read(img)], range(threads * times)):
+            assert got == want
+
+
+def test_threads_never_overlap_on_gpu(monkeypatch):
+    import threading
+    import time
+    fake_gpu(monkeypatch, lambda path: "fp16" in path)
+    m, busy = MitusOCR(), threading.Lock()
+    net = m.net
+
+    def guarded(*a):
+        s = net(*a)
+
+        class One:
+            def run(self, *b):
+                assert busy.acquire(blocking=False), "hai luồng cùng chạy GPU"
+                time.sleep(.002)
+                try:
+                    return s.run(*b)
+                finally:
+                    busy.release()
+        return One()
+    m.net = guarded
+    read_parallel(m, SAMPLES / "05_danh_thiep.png", 4, 2)
+
+
+def test_threads_cpu(ocr):
+    read_parallel(ocr, SAMPLES / "05_danh_thiep.png", 4, 2)
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("MITUS_TEST_GPU"), reason="đặt MITUS_TEST_GPU=1 để thử trên GPU thật")
+def test_threads_real_gpu():
+    read_parallel(MitusOCR(device="dml"), SAMPLES / "01_hoa_don.png", 6, 10)

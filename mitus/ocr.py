@@ -1,6 +1,7 @@
 """Đọc chữ trong ảnh bằng ONNX Runtime (không cần torch)."""
 import math
 import os
+import threading
 import time
 
 import cv2
@@ -83,6 +84,7 @@ class MitusOCR:
         if "CUDAExecutionProvider" in have and hasattr(ort, "preload_dlls"):
             ort.preload_dlls()
         self.weights, self.det_size, self.nets, self.timing = weights, det_size, {}, {}
+        self.lock = threading.RLock()
         self.threads = threads                               # số luồng CPU, 0: để onnxruntime tự chọn
         why = {}
         for d, half in [(d, h) for d in (EP if device == "auto" else [device]) for h in ((True, False) if d != "cpu" else (False,))]:
@@ -125,7 +127,12 @@ class MitusOCR:
 
     def run(self, kind, x):
         """x: uint8 [n, 1, h, w]"""
-        return self.net(kind, x.shape[0], *x.shape[2:]).run(None, {"x": self.lut[x]})
+        shape, x = x.shape, {"x": self.lut[x]}
+        with self.lock:
+            s = self.net(kind, shape[0], *shape[2:])
+            if self.gpu:                                     # DirectML sập cả tiến trình nếu hai luồng cùng chạy
+                return s.run(None, x)
+        return s.run(None, x)
 
     def detect(self, g):
         H, W = g.shape

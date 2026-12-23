@@ -21,7 +21,7 @@ def _to_u8(a):
     """Đưa mảng về uint8 0..255."""
     if a.dtype == np.uint8:
         return a
-    unit = a.dtype.kind == "f"
+    unit = a.dtype.kind in "fb"
     a = np.nan_to_num(a.astype(np.float32))
     top = float(a.max())
     if unit and top <= 1:

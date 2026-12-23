@@ -88,3 +88,8 @@ def test_float(bill):
     a = (bill / 255).astype(np.float32)
     a[0, 0] = np.nan
     assert close(to_gray(a), bill)
+
+
+def test_bool(ocr, bill):
+    assert set(np.unique(to_gray(bill > 128))) == {0, 255}
+    assert len(ocr.read(bill > 128)) >= 40

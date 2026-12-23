@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader, IterableDataset
 
 from mitus import synth
 from mitus.charset import decode, encode
+from mitus.metrics import distance
 from mitus.model import MitusDet, MitusRec
 
 
@@ -52,15 +53,6 @@ class Pages(IterableDataset):
         while True:
             p = [synth.page_image(fonts) for _ in range(self.bs)]
             yield torch.from_numpy(np.stack([a for a, _ in p]))[:, None], torch.from_numpy(np.stack([m for _, m in p]))[:, None]
-
-
-def distance(a, b):
-    d = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        prev, d[0] = d[0], i
-        for j, y in enumerate(b, 1):
-            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (x != y))
-    return d[-1]
 
 
 def det_loss(o, y):

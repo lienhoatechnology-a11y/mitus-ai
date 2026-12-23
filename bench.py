@@ -8,23 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
+from mitus.metrics import distance
+
 SAMPLES = Path(__file__).parent / "samples"
 WARMUP = 3
 
 
 def norm(s):
     return " ".join(unicodedata.normalize("NFC", s).split())
-
-
-def dist(a, b):
-    """Khoảng cách sửa Levenshtein."""
-    prev = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        cur = [i]
-        for j, y in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[-1] + 1, prev[j - 1] + (x != y)))
-        prev = cur
-    return prev[-1]
 
 
 def score(pred, gold):
@@ -37,7 +28,7 @@ def score(pred, gold):
     pairs = []
     for i, g in enumerate(gold):
         for j, p in enumerate(pred):
-            d = dist(g, p)
+            d = distance(g, p)
             pos = abs(i / len(gold) - j / len(pred))  # hai cặp giống ngang nhau: ưu tiên vị trí gần
             pairs.append((d / max(len(g), len(p)), pos, i, j, d))
     err = exact = 0

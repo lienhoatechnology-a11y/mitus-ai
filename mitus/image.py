@@ -28,6 +28,8 @@ def to_gray(img):
         return to_gray(img.read())
     if not isinstance(img, np.ndarray):
         raise TypeError(f"Ảnh phải là đường dẫn, bytes, tệp đang mở, mảng numpy hoặc ảnh PIL, đang nhận {type(img).__name__}")
+    if img.ndim not in (2, 3) or not img.size:
+        raise ValueError(f"Mảng ảnh phải là [cao, rộng] hoặc [cao, rộng, kênh] và không rỗng, đang nhận {img.shape}")
     if img.ndim == 2:
         return img
     return cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)

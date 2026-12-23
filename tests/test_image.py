@@ -62,3 +62,9 @@ def test_bytes(kind, bill):
 def test_file_object(bill):
     with open(BILL, "rb") as f:
         assert close(to_gray(f), bill)
+
+
+@pytest.mark.parametrize("shape", [(0, 0), (0, 5, 3), (4,), (1, 2, 3, 4)])
+def test_bad_shape(shape):
+    with pytest.raises(ValueError, match="Mảng ảnh"):
+        to_gray(np.zeros(shape, np.uint8))

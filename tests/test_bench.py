@@ -21,3 +21,8 @@ def test_own_folder(tmp_path, capsys):
     (tmp_path / "b.png").write_bytes(b"")
     assert bench.load(tmp_path) == [(tmp_path / "a.jpg", ["Một", "Hai ba"])]
     assert "b.png" in capsys.readouterr().err
+
+
+def test_image_without_text(tmp_path, capsys):
+    bench.bench("thử", lambda p: ([], 1.), [(tmp_path / "trang.png", [])], 1, 0)
+    assert "100.00%" in capsys.readouterr().out

@@ -66,10 +66,10 @@ def bench(name, read, data, runs, warmup=WARMUP):
         ms = statistics.median(r[1] for r in res)
         err, exact = score(res[-1][0], gold)
         chars = sum(map(len, gold))
-        print(f"{path.name:<26}{1 - err / chars:>9.2%}{f'{exact}/{len(gold)}':>17}{ms:>9.1f}", flush=True)
+        print(f"{path.name:<26}{1 - err / max(1, chars):>9.2%}{f'{exact}/{len(gold)}':>17}{ms:>9.1f}", flush=True)
         E, C, X, N = E + err, C + chars, X + exact, N + len(gold)
         all_ms.append(ms)
-    print(f"{'GỘP':<26}{1 - E / C:>9.2%}{f'{X}/{N} {X / N:.1%}':>17}{statistics.median(all_ms):>9.1f}")
+    print(f"{'GỘP':<26}{1 - E / max(1, C):>9.2%}{f'{X}/{N} {X / max(1, N):.1%}':>17}{statistics.median(all_ms):>9.1f}")
 
 
 def timed(fn):

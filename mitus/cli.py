@@ -36,6 +36,7 @@ def main(argv=None):
         if hasattr(s, "reconfigure"):
             s.reconfigure(encoding="utf-8")
     a = parser().parse_args(argv)
+    from .image import pages
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(device=a.device, det_size=a.det_size)
     res, bad, files = {}, 0, expand(a.images, a.recursive)
@@ -44,17 +45,18 @@ def main(argv=None):
         return 1
     for p in files:
         try:
-            r = ocr.read(p)
+            for n, g in enumerate(pages(p), 1):
+                name = f"{p}#{n}" if n > 1 else p
+                r = ocr.read(g)
+                if a.json:
+                    res[name] = r
+                    continue
+                if len(files) > 1 or n > 1:
+                    print(f"== {name}")
+                print("\n".join(l["text"] for l in r), flush=True)
         except (OSError, ValueError) as e:
             bad += 1
             print(f"mitus: {p}: {e}", file=sys.stderr)
-            continue
-        if a.json:
-            res[p] = r
-            continue
-        if len(files) > 1:
-            print(f"== {p}")
-        print("\n".join(l["text"] for l in r), flush=True)
     if a.json:
         print(json.dumps(res, ensure_ascii=False))
     return 1 if bad else 0

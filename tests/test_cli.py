@@ -70,3 +70,11 @@ def test_folder(capsys, tmp_path):
     assert len(json.loads(run(capsys, tmp_path, "-r", "--json")[1])) == 2
     (tmp_path / "rong").mkdir()
     assert run(capsys, tmp_path / "rong")[0] == 1
+
+
+def test_multi_page(capsys, tmp_path):
+    from PIL import Image
+    p = tmp_path / "scan.tif"
+    with Image.open(CARD) as im:
+        im.save(p, save_all=True, append_images=[im])
+    assert list(json.loads(run(capsys, p, "--json")[1])) == [str(p), f"{p}#2"]

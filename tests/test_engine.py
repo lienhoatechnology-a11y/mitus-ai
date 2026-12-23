@@ -40,3 +40,9 @@ def test_unknown_device():
 def test_missing_weights(tmp_path):
     with pytest.raises(FileNotFoundError, match="det.onnx"):
         MitusOCR(weights=tmp_path, device="cpu")
+
+
+@pytest.mark.parametrize("n", [0, -5, 10, 100000])
+def test_det_size(n):
+    with pytest.raises(ValueError, match="det_size"):
+        MitusOCR(device="cpu", det_size=n)

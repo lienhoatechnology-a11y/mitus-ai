@@ -68,3 +68,10 @@ def test_file_object(bill):
 def test_bad_shape(shape):
     with pytest.raises(ValueError, match="Mảng ảnh"):
         to_gray(np.zeros(shape, np.uint8))
+
+
+def test_channels(bill):
+    assert close(to_gray(bill[..., None]), bill)
+    assert close(to_gray(np.dstack([bill] * 3)), bill)
+    with pytest.raises(ValueError, match="transpose"):
+        to_gray(np.stack([bill] * 3))

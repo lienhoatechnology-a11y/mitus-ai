@@ -32,4 +32,8 @@ def to_gray(img):
         raise ValueError(f"Mảng ảnh phải là [cao, rộng] hoặc [cao, rộng, kênh] và không rỗng, đang nhận {img.shape}")
     if img.ndim == 2:
         return img
+    if img.shape[2] == 1:
+        return img[..., 0]
+    if img.shape[2] not in (3, 4):
+        raise ValueError(f"Số kênh phải là 1, 3 hoặc 4, đang nhận {img.shape}; mảng [kênh, cao, rộng] cần transpose(1, 2, 0)")
     return cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)

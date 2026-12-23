@@ -25,3 +25,20 @@ def test_main_without_gpu(tmp_path, monkeypatch):
     assert sorted(p.name for p in (tmp_path / "ra").iterdir()) == ["det.fp16.onnx", "det.onnx", "rec.fp16.onnx", "rec.onnx"]
     s = ort.InferenceSession(str(tmp_path / "ra" / "rec.fp16.onnx"), providers=["CPUExecutionProvider"])
     assert s.get_inputs()[0].type == "tensor(float16)"
+
+
+def test_bad_export_keeps_old_file(tmp_path, monkeypatch):
+    p = tmp_path / "det.onnx"
+    p.write_bytes(b"ban cu")
+    m = export.DetExport(export.MitusDet()).eval()
+
+    class Wrong:
+        def __init__(self, *a, **kw):
+            pass
+
+        def run(self, *a):
+            return [np.full((1, 1, 16, 16), 9, np.float32)]
+    monkeypatch.setattr(export.ort, "InferenceSession", Wrong)
+    with pytest.raises(SystemExit, match="giữ nguyên"):
+        export.export("det", m, torch.rand(1, 1, 64, 64), str(p))
+    assert p.read_bytes() == b"ban cu" and len(list(tmp_path.iterdir())) == 1

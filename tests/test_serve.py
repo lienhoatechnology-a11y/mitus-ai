@@ -55,3 +55,11 @@ def test_size_limit(start):
     assert call("POST", "/read", headers={"Content-Length": str(5 << 30)})[0] == 413     # không gửi thân: phải bị chặn ngay
     assert call("POST", "/read", headers={"Content-Length": "-5"})[0] == 411
     assert call("POST", "/read", CARD)[0] == 200
+
+
+def test_health(start):
+    call = start()
+    call("POST", "/read", CARD)
+    code, h = call("GET", "/health")
+    assert code == 200 and h["ok"] and h["images"] == 1 and h["device"] == "CPUExecutionProvider"
+    assert call("GET", "/")[0] == 404

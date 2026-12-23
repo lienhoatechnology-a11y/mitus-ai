@@ -5,8 +5,11 @@
 import argparse
 import json
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlsplit
+
+from . import __version__
 
 
 def flag(v):
@@ -57,6 +60,11 @@ class Handler(BaseHTTPRequestHandler):
         self.unread = 0
         return self.rfile.read(size)
 
+    def do_GET(self):
+        if self.path != "/health":
+            return self.reply(404, {"error": "chỉ có GET /health và POST /read"})
+        self.reply(200, {"ok": True, "version": __version__, "device": self.server.ocr.device, "images": self.server.images})
+
     def do_POST(self):
         n = self.headers.get("Content-Length") or ""
         self.unread = int(n) if n.isdecimal() else 0
@@ -74,6 +82,8 @@ class Handler(BaseHTTPRequestHandler):
             lines = self.server.ocr.read(self.body(size), **opts)
         except ValueError as e:
             return self.reply(400, {"error": str(e)})
+        with self.server.count:
+            self.server.images += 1
         self.reply(200, {"lines": lines, "ms": round(self.server.ocr.timing["total"], 1)})
 
 
@@ -81,6 +91,7 @@ def make_server(ocr, host="127.0.0.1", port=8765, max_mb=20):
     s = ThreadingHTTPServer((host, port), Handler)
     s.daemon_threads = True
     s.ocr, s.max_bytes = ocr, max_mb << 20
+    s.images, s.count = 0, threading.Lock()
     return s
 
 

@@ -24,3 +24,8 @@ def test_environment_names():
     code = "".join(p.read_text("utf-8") for p in (ROOT / "mitus").glob("*.py"))
     names = re.findall(r"`(MITUS_\w+)`", (ROOT / "docs" / "su-co.md").read_text("utf-8"))
     assert len(names) >= 4 and all(n in code for n in names)
+
+
+def test_changelog_has_current_version():
+    import mitus
+    assert f"## {mitus.__version__}" in (ROOT / "CHANGELOG.md").read_text("utf-8")

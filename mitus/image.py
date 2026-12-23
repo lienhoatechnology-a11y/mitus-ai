@@ -94,8 +94,8 @@ def to_gray(img):
     return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
 
-def pages(src):
-    """Sinh lần lượt từng trang (ảnh xám). TIFF nhiều trang cho nhiều ảnh, còn lại cho một."""
+def pages(src, dpi=200):
+    """Sinh lần lượt từng trang (ảnh xám). TIFF nhiều trang và PDF cho nhiều ảnh, còn lại cho một."""
     if not isinstance(src, (str, os.PathLike, bytes, bytearray, memoryview)):
         yield to_gray(src)
         return
@@ -106,4 +106,19 @@ def pages(src):
         if ok and len(ims) > 1:
             yield from ims
             return
+    if buf[:5].tobytes() == b"%PDF-":
+        try:
+            import pypdfium2
+        except ImportError:
+            raise ValueError("Đọc PDF cần cài thêm: pip install pypdfium2") from None
+        try:
+            pdf = pypdfium2.PdfDocument(buf.tobytes())
+        except pypdfium2.PdfiumError as e:                   # hỏng hoặc có mật khẩu
+            raise ValueError(f"Không mở được PDF{' ' + os.fspath(src) if path else ''}: {e}") from None
+        try:
+            for i in range(len(pdf)):
+                yield to_gray(pdf[i].render(scale=dpi / 72, grayscale=True).to_numpy().copy())
+        finally:
+            pdf.close()
+        return
     yield to_gray(src)

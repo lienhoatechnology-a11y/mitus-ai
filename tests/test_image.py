@@ -158,3 +158,18 @@ def test_tiff_pages(tmp_path, bill):
         a, b = pages(src)
         assert close(a, bill) and close(b, 255 - bill)
     assert len(list(pages(BILL))) == len(list(pages(bill))) == 1
+
+
+def test_pdf(tmp_path, ocr, bill):
+    p = tmp_path / "scan.pdf"
+    Image.fromarray(bill).save(p, save_all=True, append_images=[Image.fromarray(bill)], resolution=96)
+    try:
+        import pypdfium2  # noqa: F401
+    except ImportError:
+        with pytest.raises(ValueError, match="pypdfium2"):
+            list(pages(p))
+        return
+    got = list(pages(p))
+    assert len(got) == 2 and all(len(ocr.read(g)) >= 40 for g in got)
+    with pytest.raises(ValueError, match="PDF"):
+        list(pages(b"%PDF-1.4 hong"))

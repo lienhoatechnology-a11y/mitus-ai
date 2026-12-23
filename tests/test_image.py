@@ -80,3 +80,11 @@ def test_channels(bill):
 def test_16_bit(bill):
     assert close(to_gray(bill.astype(np.uint16) * 257), bill)
     assert close(to_gray(bill.astype(np.int64)), bill)      # số nguyên rộng nhưng vẫn là 0..255
+
+
+def test_float(bill):
+    assert close(to_gray((bill / 255).astype(np.float32)), bill)
+    assert close(to_gray(bill.astype(np.float64)), bill)
+    a = (bill / 255).astype(np.float32)
+    a[0, 0] = np.nan
+    assert close(to_gray(a), bill)

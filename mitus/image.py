@@ -21,8 +21,11 @@ def _to_u8(a):
     """Đưa mảng về uint8 0..255."""
     if a.dtype == np.uint8:
         return a
-    a = a.astype(np.float32)
+    unit = a.dtype.kind == "f"
+    a = np.nan_to_num(a.astype(np.float32))
     top = float(a.max())
+    if unit and top <= 1:
+        a = a * 255
     if top > 255:                            # ảnh 10/12/16 bit
         a = a * (255 / top)
     return np.clip(a, 0, 255).round().astype(np.uint8)

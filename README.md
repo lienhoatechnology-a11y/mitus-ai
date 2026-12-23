@@ -37,12 +37,16 @@ Train cần PyTorch bản CUDA. Nên chạy lần lượt từng mạng để kh
 
 ## Kết quả
 
-<!-- KETQUA -->
-9 ảnh trong `samples/` (213 dòng, dàn trang bằng HTML, 2 ảnh làm nghiêng/mờ/nhiễu): **97,4% ký tự đúng**, 82,6% dòng đúng hoàn toàn.
-Cách cắt dòng đã được chỉnh sau khi xem lỗi trên chính bộ ảnh này, nên số trên ảnh lạ có thể thấp hơn.
-<!-- /KETQUA -->
+9 ảnh trong `samples/` (213 dòng, dàn trang bằng HTML, 2 ảnh làm nghiêng/mờ/nhiễu), đo bằng `bench.py`:
+
+| | Ký tự đúng | Dòng đúng hoàn toàn | ms mỗi ảnh (trung vị) |
+|---|---|---|---|
+| RTX 2060, DirectML fp16 | 99,3% | 89,2% | 18 |
+| CPU i5-12400F | 99,3% | 88,7% | 230 |
+
+Cách cắt dòng và dữ liệu train đã được chỉnh sau khi xem lỗi trên chính bộ ảnh này, nên độ đúng trên ảnh lạ có thể thấp hơn.
 
 ## Giới hạn
 
 - Chưa học chữ viết tay, chữ dọc, chữ nghiêng quá 45°.
-- Chưa được kiểm trên ảnh chụp bằng điện thoại.
+- Chưa được kiểm trên ảnh chụp bằng điện thoại, và chưa đo trên GPU yếu hơn RTX 2060.

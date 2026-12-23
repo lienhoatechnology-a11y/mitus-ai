@@ -59,3 +59,17 @@ def test_resume_when_finished(go, capsys):
     before = (d / "rec.ckpt").read_bytes()
     go([.5], "--steps", 2, "--resume")
     assert "đã xong 2 bước" in capsys.readouterr().out and (d / "rec.ckpt").read_bytes() == before
+
+
+def test_save_is_atomic(tmp_path, monkeypatch):
+    p = tmp_path / "a.pt"
+    train.save({"a": 1}, str(p))
+    old = p.read_bytes()
+
+    def half(x, path):
+        open(path, "wb").write(b"do dang")
+        raise OSError("đĩa đầy")
+    monkeypatch.setattr(torch, "save", half)
+    with pytest.raises(OSError):
+        train.save({"a": 2}, str(p))
+    assert p.read_bytes() == old

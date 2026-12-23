@@ -101,6 +101,12 @@ def evaluate(kind, m, val, dev):
 WEIGHTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "weights")
 
 
+def save(x, path):
+    """Ghi xong mới thay tệp cũ, mất điện giữa chừng không làm hỏng bản đang có."""
+    torch.save(x, path + ".tmp")
+    os.replace(path + ".tmp", path)
+
+
 def held(kind, path, val, dev):
     """Điểm của trọng số đang có trong path, -1 nếu chưa có. Chỉ được ghi đè khi vượt điểm này."""
     if not os.path.exists(path):
@@ -168,10 +174,9 @@ def main(argv=None):
             v, msg = evaluate(a.kind, m, val, dev)
             if v > best:
                 best = v
-                torch.save(m.state_dict(), path)
-            torch.save({"m": m.state_dict(), "opt": opt.state_dict(), "sch": sch.state_dict(), "sc": sc.state_dict(),
-                        "best": best, "step": step}, ck + ".tmp")
-            os.replace(ck + ".tmp", ck)
+                save(m.state_dict(), path)
+            save({"m": m.state_dict(), "opt": opt.state_dict(), "sch": sch.state_dict(), "sc": sc.state_dict(),
+                  "best": best, "step": step}, ck)
             print(f"{a.kind} {step}/{a.steps} loss {run or 0:.4f}  {msg}  {(step - start) / (time.time() - t0):.1f} bước/s", flush=True)
         if step >= a.steps:
             break

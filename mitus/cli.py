@@ -7,12 +7,15 @@ import os
 import re
 import sys
 
+from . import __version__
+
 
 EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".heic", ".pdf")
 
 
 def parser():
     ap = argparse.ArgumentParser(prog="mitus", description="Đọc chữ tiếng Việt và tiếng Anh trong ảnh.")
+    ap.add_argument("--version", action="version", version=f"mitus {__version__}")
     ap.add_argument("images", nargs="*", help="ảnh hoặc thư mục cần đọc, dùng được *.png; - là đọc từ stdin")
     ap.add_argument("--clipboard", action="store_true", help="đọc ảnh đang có trong clipboard")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
@@ -66,7 +69,10 @@ def main(argv=None):
     for s in (sys.stdout, sys.stderr):                       # cmd cũ của Windows không in được tiếng Việt
         if hasattr(s, "reconfigure"):
             s.reconfigure(encoding="utf-8")
-    a = parser().parse_args(argv)
+    ap = parser()
+    a = ap.parse_args(argv)
+    if not a.images and not a.clipboard:
+        ap.error("cần ít nhất một ảnh, hoặc --clipboard")
     import cv2
 
     from .image import pages

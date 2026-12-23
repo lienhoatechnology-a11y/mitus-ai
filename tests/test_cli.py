@@ -141,3 +141,11 @@ def test_clipboard(capsys, monkeypatch):
     for got, code in ((Image.open(CARD), 0), ([CARD], 0), (None, 1), ([], 1)):
         monkeypatch.setattr(ImageGrab, "grabclipboard", lambda: got)
         assert run(capsys, "--clipboard")[0] == code
+
+
+def test_usage(capsys):
+    for args, code, text in ([["--version"], 0, "mitus 0."], [[], 2, "ít nhất một ảnh"], [["--help"], 0, "Đọc chữ tiếng Việt"]):
+        with pytest.raises(SystemExit) as e:
+            main(args)
+        out = capsys.readouterr()
+        assert e.value.code == code and text in out.out + out.err

@@ -14,6 +14,7 @@ def spy(monkeypatch, make=None):
     log = []
 
     def session(path, opts, providers, **kw):
+        assert kw == {"enable_fallback": 0}
         log.append((str(path), opts, providers))
         return make(path, opts, providers) if make else REAL(path, opts, ["CPUExecutionProvider"])
     monkeypatch.setattr(mod.ort, "InferenceSession", session)

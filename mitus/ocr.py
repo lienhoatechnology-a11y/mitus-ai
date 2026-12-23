@@ -117,7 +117,7 @@ class MitusOCR:
                 for k, v in (("n", n), ("h", h), ("w", w)):
                     o.add_free_dimension_override_by_name(k, v)
             path = os.path.join(self.weights, kind + (".fp16.onnx" if self.gpu else ".onnx"))
-            self.nets[key] = ort.InferenceSession(path, o, [self.ep])
+            self.nets[key] = ort.InferenceSession(path, o, [self.ep], enable_fallback=0)
         return self.nets[key]
 
     def run(self, kind, x):

@@ -44,3 +44,9 @@ def test_huge_dimensions(tmp_path):
                   + chunk(b"IDAT", zlib.compress(b"0")) + chunk(b"IEND", b""))
     with pytest.raises(ValueError, match="bom.png"):
         to_gray(p)
+
+
+@pytest.mark.parametrize("bad", [None, 5, [1, 2]])
+def test_wrong_type(bad):
+    with pytest.raises(TypeError, match=type(bad).__name__):
+        to_gray(bad)

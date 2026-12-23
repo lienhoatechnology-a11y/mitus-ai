@@ -38,3 +38,9 @@ def test_stale_font_cache(font, cache):
 def test_no_font_is_not_cached(cache, monkeypatch):
     monkeypatch.setattr(synth.glob, "glob", lambda *a, **kw: [])
     assert synth.list_fonts() == [] and not cache.exists()
+
+
+def test_no_font_message(cache, monkeypatch):
+    monkeypatch.setattr(synth.glob, "glob", lambda *a, **kw: [])
+    with pytest.raises(RuntimeError, match="apt install"):
+        synth.split_fonts()

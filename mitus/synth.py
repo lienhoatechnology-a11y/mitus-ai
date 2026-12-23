@@ -158,6 +158,8 @@ def list_fonts():
 def split_fonts(train=True):
     """~10% font được giữ riêng để chấm điểm, không bao giờ dùng khi train."""
     f = list_fonts()
+    if not f:
+        raise RuntimeError("Không tìm thấy font nào vẽ đủ dấu tiếng Việt. Ubuntu/Debian: apt install fonts-noto-core fonts-dejavu")
     held = [p for p in f if zlib.crc32(os.path.basename(p).encode()) % 10 == 0]
     return [p for p in f if p not in held] if train else held
 

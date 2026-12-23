@@ -141,7 +141,7 @@ def main(argv=None):
         print(f"Không có {ck}: bắt đầu lượt mới" + ("" if a.init else " từ trọng số ngẫu nhiên. Muốn tinh chỉnh model đang có thì dùng --init."), flush=True)
     elif a.resume:
         c = torch.load(ck, map_location=dev)
-        m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict(c["sch"]), sc.load_state_dict(c["sc"])
+        m.load_state_dict(c["m"]), opt.load_state_dict(c["opt"]), sch.load_state_dict({k: v for k, v in c["sch"].items() if k not in ("total_steps", "_schedule_phases")}), sc.load_state_dict(c["sc"])
         start = c["step"]
     os.makedirs(WEIGHTS, exist_ok=True)
     for step, b in enumerate(dl, start + 1):

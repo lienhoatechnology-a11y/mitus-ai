@@ -46,3 +46,9 @@ def test_never_replaces_better_weights(go):
 def test_resume_without_checkpoint_says_so(go, capsys):
     go([.5], "--steps", 1, "--resume")
     assert "bắt đầu lượt mới" in capsys.readouterr().out
+
+
+def test_resume_with_more_steps(go):
+    go([.5], "--steps", 2)
+    d = go([.5, .6], "--steps", 5, "--resume")
+    assert ckpt(d)["step"] == 5 and ckpt(d)["sch"]["total_steps"] == 6

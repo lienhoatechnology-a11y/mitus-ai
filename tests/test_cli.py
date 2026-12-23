@@ -161,6 +161,15 @@ def test_time(capsys):
     assert "det" in err and " ms" in err and " ms" not in out
 
 
+def test_time_counts_decoding(capsys, monkeypatch):
+    import time
+
+    import mitus.image
+    pages = mitus.image.pages
+    monkeypatch.setattr(mitus.image, "pages", lambda s: time.sleep(.05) or pages(s))
+    assert float(run(capsys, CARD, "--time")[2].split("load ")[1].split()[0]) >= 50
+
+
 @pytest.mark.parametrize("error,code", [(KeyboardInterrupt, 130), (BrokenPipeError, 0)])
 def test_interrupted(monkeypatch, ocr, error, code):
     def stop(*a, **kw):
@@ -173,3 +182,17 @@ def test_interrupted(monkeypatch, ocr, error, code):
 def test_info(capsys):
     code, out, _ = run(capsys, "--info")
     assert code == 0 and "đang dùng: CPUExecutionProvider fp32" in out and "OpenCV" in out
+
+
+def test_out_dir_resumes(capsys, tmp_path, ocr, monkeypatch):
+    for n in ("a.png", "a.jpg"):
+        shutil.copy(CARD, tmp_path / n)
+    (tmp_path / "hong.png").write_bytes(b"x")
+    dst = tmp_path / "kq"
+    assert run(capsys, tmp_path, "--out-dir", dst)[0] == 1
+    assert sorted(p.name for p in dst.iterdir()) == ["a.jpg.txt", "a.png.txt"]
+    (dst / "a.jpg.txt").unlink()
+    calls, read = [], ocr.read
+    monkeypatch.setattr(ocr, "read", lambda g, **kw: calls.append(1) or read(g, **kw))
+    run(capsys, tmp_path, "--out-dir", dst, "--skip-existing")
+    assert len(calls) == 1 and len(list(dst.iterdir())) == 2

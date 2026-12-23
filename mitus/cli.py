@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import time
 
 from . import __version__
 
@@ -24,6 +25,8 @@ def parser():
     ap.add_argument("--rows", action="store_const", dest="format", const="rows", help="chữ thuần, các ô cùng hàng nằm trên một dòng, cách nhau bằng tab")
     ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
+    ap.add_argument("--out-dir", metavar="THƯ_MỤC", help="mỗi ảnh một tệp kết quả trong thư mục này")
+    ap.add_argument("--skip-existing", action="store_true", help="với --out-dir: bỏ qua ảnh đã có kết quả")
     ap.add_argument("--draw", metavar="THƯ_MỤC", help="lưu thêm ảnh có khung quanh từng dòng vào thư mục này")
     ap.add_argument("--min-conf", type=float, default=0., metavar="0..1", help="bỏ dòng có độ tin thấp hơn mức này")
     ap.add_argument("--symbols", action="store_true", help="giữ cả dòng chỉ có ký hiệu")
@@ -107,10 +110,6 @@ def run(argv):
     a = ap.parse_args(argv)
     if not a.images and not a.clipboard and not a.info:
         ap.error("cần ít nhất một ảnh, hoặc --clipboard")
-    import cv2
-
-    from .image import pages
-    from .output import STREAM, TSV_HEAD, draw, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(weights=a.weights, device=a.device, det_size=a.det_size, threads=a.threads, device_id=a.device_id)
     if a.info:
@@ -118,20 +117,45 @@ def run(argv):
         return 0
     source = lambda p: clipboard() if a.clipboard and p == "clipboard" else sys.stdin.buffer.read() if p == "-" else p
     opts = dict(min_conf=a.min_conf, symbols=a.symbols, rotate=a.rotate, words=a.words, region=a.region, order="columns" if a.columns else "rows")
-    res, bad, files = {}, 0, expand(a.images, a.recursive) + ["clipboard"] * a.clipboard
+    files = expand(a.images, a.recursive) + ["clipboard"] * a.clipboard
     if not files:
         print("mitus: không có ảnh nào", file=sys.stderr)
         return 1
-    with open(a.out, "w", encoding="utf-8-sig" if a.format == "tsv" else "utf-8", newline="\n") if a.out else contextlib.nullcontext(sys.stdout) as out:
+    if not a.out_dir:
+        return batch(a, ocr, files, a.out, source, opts)
+    os.makedirs(a.out_dir, exist_ok=True)
+    bad, ext = 0, {"text": "txt", "rows": "txt"}.get(a.format, a.format)
+    for p in files:
+        dst = os.path.join(a.out_dir, name_for(p, files) + "." + ext)
+        if a.skip_existing and os.path.exists(dst):
+            continue
+        if batch(a, ocr, [p], dst + ".tmp", source, opts):
+            bad = 1
+            os.remove(dst + ".tmp")
+        else:
+            os.replace(dst + ".tmp", dst)
+    return bad
+
+
+def batch(a, ocr, files, path, source, opts):
+    """Đọc các ảnh rồi ghi vào một tệp (hoặc stdout). Trả về mã thoát."""
+    import cv2
+
+    from .image import pages
+    from .output import STREAM, TSV_HEAD, draw, hocr
+    res, bad = {}, 0
+    with open(path, "w", encoding="utf-8-sig" if a.format == "tsv" else "utf-8", newline="\n") if path else contextlib.nullcontext(sys.stdout) as out:
         if a.format == "tsv":
             out.write(TSV_HEAD)
         for p in files:
             try:
+                t = time.perf_counter()
                 for n, g in enumerate(pages(source(p)), 1):
+                    load = (time.perf_counter() - t) * 1e3   # ảnh được giải mã ở pages(), không phải trong read()
                     name = f"{p}#{n}" if n > 1 else p
                     r = ocr.read(g, **opts)
                     if a.time:
-                        print(f"{name}: " + ", ".join(f"{k} {v:.0f} ms" for k, v in ocr.timing.items()), file=sys.stderr)
+                        print(f"{name}: " + ", ".join(f"{k} {v:.0f} ms" for k, v in (ocr.timing | {"load": load, "total": ocr.timing["total"] + load}).items()), file=sys.stderr)
                     if a.draw:
                         os.makedirs(a.draw, exist_ok=True)
                         base = name_for(p, files) + (f"_{n}" if n > 1 else "")
@@ -141,6 +165,7 @@ def run(argv):
                         out.flush()
                     else:
                         res[name] = r, g.shape
+                    t = time.perf_counter()
             except BrokenPipeError:
                 raise
             except (OSError, ValueError) as e:

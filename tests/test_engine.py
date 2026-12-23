@@ -68,5 +68,6 @@ def test_auto_falls_back_to_cpu(monkeypatch):
     m = MitusOCR()
     assert m.device == "CPUExecutionProvider" and not m.gpu
     assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
-    with pytest.raises(RuntimeError):
+    assert "giả lập" in m.why["dml"]
+    with pytest.raises(RuntimeError, match="dml: RuntimeError: DML hỏng giả lập"):
         MitusOCR(device="dml")

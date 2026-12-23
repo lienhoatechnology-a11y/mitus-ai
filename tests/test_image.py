@@ -129,3 +129,10 @@ def test_exif(tmp_path, bill, tag, turn):
     assert close(to_gray(p), bill, 4)
     with Image.open(p) as im:
         assert close(to_gray(im), bill, 4)
+
+
+@pytest.mark.parametrize("ext", ["tga", "pcx"])
+def test_pillow_only_format(tmp_path, bill, ext):
+    p = tmp_path / f"a.{ext}"
+    Image.fromarray(bill).save(p)
+    assert close(to_gray(p), bill)

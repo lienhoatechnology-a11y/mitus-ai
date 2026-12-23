@@ -1,4 +1,5 @@
 """Đưa mọi kiểu đầu vào về ảnh xám uint8 [cao, rộng]."""
+import io
 import os
 
 import cv2
@@ -18,6 +19,15 @@ def _flatten(g, alpha):
     return (g * a + bg * (1 - a)).round().astype(np.uint8)
 
 
+def _pillow(buf, name):
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(buf)) as im:
+            return to_gray(im)
+    except (OSError, Image.DecompressionBombError) as e:
+        raise ValueError(f"Không đọc được ảnh: {name} ({type(e).__name__})") from None
+
+
 def _decode(buf, name):
     if not buf.size:
         raise ValueError(f"Tệp ảnh rỗng (0 byte): {name}")
@@ -29,9 +39,7 @@ def _decode(buf, name):
         img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
     except cv2.error as e:                   # quá số điểm ảnh OpenCV cho phép, dữ liệu hỏng...
         raise ValueError(f"Không đọc được ảnh: {name} ({e.err or e})") from None
-    if img is None:
-        raise ValueError(f"Không đọc được ảnh: {name}")
-    return img
+    return _pillow(buf, name) if img is None else img
 
 
 def _to_u8(a):

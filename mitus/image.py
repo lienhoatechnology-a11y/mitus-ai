@@ -20,10 +20,12 @@ def _decode(buf, name):
 def to_gray(img):
     if isinstance(img, (str, os.PathLike)):
         return _decode(np.fromfile(img, np.uint8), os.fspath(img))   # imread hỏng với đường dẫn có dấu
+    if isinstance(img, (bytes, bytearray, memoryview)):
+        return _decode(np.frombuffer(img, np.uint8), f"{len(img)} byte")
     if hasattr(img, "convert"):
         return np.asarray(img.convert("L"))
     if not isinstance(img, np.ndarray):
-        raise TypeError(f"Ảnh phải là đường dẫn, mảng numpy hoặc ảnh PIL, đang nhận {type(img).__name__}")
+        raise TypeError(f"Ảnh phải là đường dẫn, bytes, mảng numpy hoặc ảnh PIL, đang nhận {type(img).__name__}")
     if img.ndim == 2:
         return img
     return cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)

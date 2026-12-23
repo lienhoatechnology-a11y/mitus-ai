@@ -50,3 +50,10 @@ def test_huge_dimensions(tmp_path):
 def test_wrong_type(bad):
     with pytest.raises(TypeError, match=type(bad).__name__):
         to_gray(bad)
+
+
+@pytest.mark.parametrize("kind", [bytes, bytearray, memoryview])
+def test_bytes(kind, bill):
+    assert close(to_gray(kind(BILL.read_bytes())), bill)
+    with pytest.raises(ValueError):
+        to_gray(kind(b""))

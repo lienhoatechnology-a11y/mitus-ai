@@ -26,3 +26,9 @@ def test_own_folder(tmp_path, capsys):
 def test_image_without_text(tmp_path, capsys):
     bench.bench("thử", lambda p: ([], 1.), [(tmp_path / "trang.png", [])], 1, 0)
     assert "100.00%" in capsys.readouterr().out
+
+
+def test_shows_wrong_lines(tmp_path, capsys):
+    bench.bench("thử", lambda p: (["Hoá dơn", "đúng"], 1.), [(tmp_path / "a.png", ["Hoá đơn", "đúng", "sót dòng"])], 1, 0, errors=True)
+    out = capsys.readouterr().out
+    assert "nhãn: Hoá đơn\n    đọc:  Hoá dơn" in out and "(sót)" in out and "nhãn: đúng" not in out

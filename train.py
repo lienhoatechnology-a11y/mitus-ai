@@ -1,4 +1,4 @@
-"""Train Mitus AI.  python train.py rec --steps 24000   |   python train.py det --steps 6000"""
+"""Train Mitus AI.  python train.py rec   |   python train.py det   (xem --help)"""
 import argparse
 import os
 import random
@@ -121,7 +121,7 @@ def held(kind, path, val, dev):
 def main(argv=None):
     a = argparse.ArgumentParser()
     a.add_argument("kind", choices=["rec", "det"])
-    a.add_argument("--steps", type=int, default=24000)
+    a.add_argument("--steps", type=int, help="mặc định 16000 cho rec, 4000 cho det")
     a.add_argument("--bs", type=int)
     a.add_argument("--lr", type=float, default=2e-3)
     a.add_argument("--workers", type=int, default=4)
@@ -130,6 +130,7 @@ def main(argv=None):
     a.add_argument("--eval", action="store_true", help="chỉ chấm điểm weights/<kind>.pt rồi thoát")
     a.add_argument("--seed", type=int, help="cố định dữ liệu và khởi tạo để so sánh các lượt (mặc định: theo giờ)")
     a = a.parse_args(argv)
+    a.steps = a.steps or {"rec": 16000, "det": 4000}[a.kind]
     if a.seed is not None:
         torch.manual_seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"

@@ -120,3 +120,18 @@ def test_eval_only(go, capsys):
     old = (d / "rec.ckpt").read_bytes()
     go([.5], "--eval")
     assert "điểm giả" in capsys.readouterr().out and (d / "rec.ckpt").read_bytes() == old
+
+
+def test_default_steps(go, monkeypatch):
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def sched(opt, lr, total_steps, **kw):
+        seen["n"] = total_steps
+        raise Stop
+    monkeypatch.setattr(torch.optim.lr_scheduler, "OneCycleLR", sched)
+    with pytest.raises(Stop):
+        go([])
+    assert seen["n"] == 16001

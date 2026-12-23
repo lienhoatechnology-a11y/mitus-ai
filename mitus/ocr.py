@@ -74,7 +74,9 @@ def crop(g, box):
 
 
 class MitusOCR:
-    def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960, threads=0, device_id=None):
+    def __init__(self, weights=None, device=None, det_size=960, threads=0, device_id=None):
+        weights = weights or os.environ.get("MITUS_WEIGHTS") or os.path.join(os.path.dirname(__file__), "..", "weights")
+        device = device or os.environ.get("MITUS_DEVICE") or "auto"
         if device != "auto" and device not in EP:
             raise ValueError(f"device phải là auto, {', '.join(EP)}; đang nhận {device!r}")
         if not 64 <= det_size <= 8192:

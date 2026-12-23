@@ -188,3 +188,11 @@ def test_warmup(monkeypatch):
     n = len(log)
     m.read(SAMPLES / "05_danh_thiep.png")                    # 400 x 700
     assert len(log) == n
+
+
+def test_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("MITUS_DEVICE", "cpu")
+    assert MitusOCR().device == "CPUExecutionProvider"
+    monkeypatch.setenv("MITUS_WEIGHTS", str(tmp_path))
+    with pytest.raises(FileNotFoundError):
+        MitusOCR()

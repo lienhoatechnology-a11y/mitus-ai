@@ -32,3 +32,23 @@ def test_shows_wrong_lines(tmp_path, capsys):
     bench.bench("thử", lambda p: (["Hoá dơn", "đúng"], 1.), [(tmp_path / "a.png", ["Hoá đơn", "đúng", "sót dòng"])], 1, 0, errors=True)
     out = capsys.readouterr().out
     assert "nhãn: Hoá đơn\n    đọc:  Hoá dơn" in out and "(sót)" in out and "nhãn: đúng" not in out
+
+
+@pytest.fixture
+def small(tmp_path, ocr, monkeypatch):
+    """Thư mục một ảnh mẫu, dùng chung model."""
+    import shutil
+
+    import mitus.ocr
+    from conftest import SAMPLES
+    for e in ("png", "txt"):
+        shutil.copy(SAMPLES / f"05_danh_thiep.{e}", tmp_path)
+    monkeypatch.setattr(mitus.ocr, "MitusOCR", lambda **kw: ocr)
+    return ["--samples", str(tmp_path), "--runs", "1"]
+
+
+def test_json(small, tmp_path):
+    import json
+    bench.main([*small, "--json", str(tmp_path / "kq.json")])
+    res = json.loads((tmp_path / "kq.json").read_text("utf-8"))
+    assert res["accuracy"] > .98 and res["images"][0]["image"] == "05_danh_thiep.png"

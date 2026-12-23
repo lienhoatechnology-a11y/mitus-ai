@@ -1,5 +1,6 @@
 """Đo độ đúng và tốc độ trên samples/. Chạy: python bench.py [--device auto] [--runs 20] [--easyocr]"""
 import argparse
+import json
 import statistics
 import sys
 import time
@@ -61,7 +62,7 @@ def bench(name, read, data, runs, warmup=WARMUP, errors=False):
     """read(path) -> (danh sách chữ, ms)."""
     print(f"\n== {name} ==\n{'ảnh':<26}{'ký tự':>9}{'dòng đúng':>17}{'ms':>9}")
     E = C = X = N = 0
-    all_ms = []
+    all_ms, rows = [], []
     for path, gold in data:
         for _ in range(warmup):  # mỗi cỡ ảnh mới đều phải khởi động lại
             read(path)
@@ -75,7 +76,9 @@ def bench(name, read, data, runs, warmup=WARMUP, errors=False):
                 print(f"    nhãn: {g or '(không có)'}\n    đọc:  {p or '(sót)'}")
         E, C, X, N = E + err, C + chars, X + exact, N + len(gold)
         all_ms.append(ms)
+        rows.append({"image": path.name, "accuracy": round(1 - err / max(1, chars), 5), "exact": exact, "lines": len(gold), "ms": round(ms, 1)})
     print(f"{'GỘP':<26}{1 - E / max(1, C):>9.2%}{f'{X}/{N} {X / max(1, N):.1%}':>17}{statistics.median(all_ms):>9.1f}")
+    return {"name": name, "accuracy": round(1 - E / max(1, C), 5), "exact": X, "lines": N, "ms": round(statistics.median(all_ms), 1), "images": rows}
 
 
 def timed(fn):
@@ -103,17 +106,19 @@ def easy_lines(items):
     return [r["text"] for r in sorted(rows, key=lambda r: r["top"])]
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="auto", choices=["auto", "cuda", "dml", "cpu"])
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--easyocr", action="store_true", help="đo thêm EasyOCR (CPU, vi+en), 1 lượt mỗi ảnh")
     ap.add_argument("--errors", action="store_true", help="in từng dòng đọc sai")
+    ap.add_argument("--json", metavar="TỆP", help="ghi số liệu của Mitus ra tệp này")
     ap.add_argument("--samples", default=SAMPLES, help="thư mục ảnh của bạn, mỗi ảnh kèm tệp .txt cùng tên, mỗi dòng chữ một dòng")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if a.runs < 1:
         ap.error("--runs phải từ 1 trở lên")
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     data = load(a.samples)
     if not data:
         sys.exit(f"{a.samples} chưa có ảnh kèm nhãn .txt")
@@ -132,7 +137,9 @@ def main():
             stages.append((m.timing["det"], m.timing["rec"]))
             return texts, ms
 
-        bench(f"Mitus AI ({m.device})", read, data, a.runs, errors=a.errors)
+        result = bench(f"Mitus AI ({m.device})", read, data, a.runs, errors=a.errors)
+        if a.json:
+            Path(a.json).write_text(json.dumps(result, ensure_ascii=False, indent=1), "utf-8")
         det, rec = np.median(stages, axis=0)
         print(f"Trung vị từng khâu: dò {det:.1f} ms, đọc {rec:.1f} ms (cột ms ở bảng gồm cả mở ảnh)")
     if a.easyocr:

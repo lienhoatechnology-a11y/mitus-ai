@@ -83,7 +83,7 @@ class MitusOCR:
         have = ort.get_available_providers()
         if "CUDAExecutionProvider" in have and hasattr(ort, "preload_dlls"):
             ort.preload_dlls()
-        self.weights, self.det_size, self.nets, self.timing = weights, det_size, {}, {}
+        self.weights, self.det_size, self.nets, self._local = weights, det_size, {}, threading.local()
         self.lock = threading.RLock()
         self.threads = threads                               # số luồng CPU, 0: để onnxruntime tự chọn
         why = {}
@@ -107,6 +107,11 @@ class MitusOCR:
         else:
             raise RuntimeError(f"Không chạy được trên {device}. " + "; ".join(f"{d}: {w}" for d, w in why.items()))
         self.why = why                                       # vì sao bỏ qua các thiết bị ưu tiên hơn
+
+    @property
+    def timing(self):
+        """Thời gian (ms) của lần read() gần nhất trên luồng đang gọi."""
+        return getattr(self._local, "timing", {})
 
     def net(self, kind, n, h, w):
         """GPU: mỗi shape một phiên với shape đóng cứng (DirectML nhanh gấp 2-4 lần shape động). CPU: một phiên động."""
@@ -169,5 +174,5 @@ class MitusOCR:
         res = [{"text": t, "conf": round(c, 4), "box": p.astype(float).round(1).tolist()}
                for (p, _), (t, c) in zip(cut, self.recognize([a for _, a in cut])) if any(map(str.isalnum, t))]
         t3 = time.perf_counter()
-        self.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t0) * 1e3}
+        self._local.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t0) * 1e3}
         return res

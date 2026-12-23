@@ -135,3 +135,12 @@ def test_threads_cpu(ocr):
 @pytest.mark.skipif(not __import__("os").environ.get("MITUS_TEST_GPU"), reason="đặt MITUS_TEST_GPU=1 để thử trên GPU thật")
 def test_threads_real_gpu():
     read_parallel(MitusOCR(device="dml"), SAMPLES / "01_hoa_don.png", 6, 10)
+
+
+def test_timing_is_per_thread(ocr):
+    import threading
+    ocr.read(SAMPLES / "05_danh_thiep.png")
+    seen = []
+    t = threading.Thread(target=lambda: seen.append(ocr.timing))
+    t.start(), t.join()
+    assert seen == [{}] and ocr.timing["total"] > 0

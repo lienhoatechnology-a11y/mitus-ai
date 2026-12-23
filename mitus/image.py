@@ -92,3 +92,18 @@ def to_gray(img):
     if img.shape[2] == 4:
         return _flatten(cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY), img[..., 3])
     return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+
+def pages(src):
+    """Sinh lần lượt từng trang (ảnh xám). TIFF nhiều trang cho nhiều ảnh, còn lại cho một."""
+    if not isinstance(src, (str, os.PathLike, bytes, bytearray, memoryview)):
+        yield to_gray(src)
+        return
+    path = isinstance(src, (str, os.PathLike))
+    buf = np.fromfile(src, np.uint8) if path else np.frombuffer(src, np.uint8)
+    if buf[:4].tobytes() in (b"II*\0", b"MM\0*"):
+        ok, ims = cv2.imdecodemulti(buf, cv2.IMREAD_GRAYSCALE)
+        if ok and len(ims) > 1:
+            yield from ims
+            return
+    yield to_gray(src)

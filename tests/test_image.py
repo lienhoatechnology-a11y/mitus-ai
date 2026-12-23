@@ -4,7 +4,7 @@ import pytest
 from conftest import SAMPLES
 from PIL import Image
 
-from mitus.image import to_gray
+from mitus.image import pages, to_gray
 
 BILL = SAMPLES / "01_hoa_don.png"
 
@@ -149,3 +149,12 @@ def test_heic(tmp_path, bill):
     p = tmp_path / "iphone.heic"
     Image.fromarray(bill).convert("RGB").save(p, quality=90)
     assert close(to_gray(p), bill, 4)
+
+
+def test_tiff_pages(tmp_path, bill):
+    p = tmp_path / "scan.tif"
+    Image.fromarray(bill).save(p, save_all=True, append_images=[Image.fromarray(255 - bill)])
+    for src in (p, p.read_bytes()):
+        a, b = pages(src)
+        assert close(a, bill) and close(b, 255 - bill)
+    assert len(list(pages(BILL))) == len(list(pages(bill))) == 1

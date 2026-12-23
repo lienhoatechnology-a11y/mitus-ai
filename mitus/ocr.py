@@ -110,6 +110,17 @@ class MitusOCR:
             raise RuntimeError(f"Không chạy được trên {device}. " + "; ".join(f"{d}: {w}" for d, w in why.items()))
         self.why = why                                       # vì sao bỏ qua các thiết bị ưu tiên hơn
 
+    def close(self):
+        """Bỏ mọi phiên để trả bộ nhớ. Đọc tiếp sau đó vẫn được, phiên sẽ mở lại."""
+        with self.lock:
+            self.nets.clear()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
     @property
     def timing(self):
         """Thời gian (ms) của lần read() gần nhất trên luồng đang gọi."""

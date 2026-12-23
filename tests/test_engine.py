@@ -167,3 +167,10 @@ def test_recovers_from_lost_gpu(monkeypatch):
     for s in m.nets.values():
         s.run = dead
     assert m.read(SAMPLES / "05_danh_thiep.png") == want
+
+
+def test_close():
+    with MitusOCR(device="cpu") as m:
+        assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
+    assert not m.nets
+    assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7

@@ -83,7 +83,7 @@ def test_min_conf(ocr, bill):
 
 
 def test_symbols(ocr, bill, monkeypatch):
-    monkeypatch.setattr(ocr, "recognize", lambda ims: [("***", .9), ("", 0.)] + [("a1", .9)] * (len(ims) - 2))
+    monkeypatch.setattr(ocr, "recognize", lambda ims, words: [("***", .9), ("", 0.)] + [("a1", .9)] * (len(ims) - 2))
     assert len(ocr.read(bill)) == 39
     assert texts(ocr.read(bill, symbols=True))[0] == "***" and len(ocr.read(bill, symbols=True)) == 40
 
@@ -144,3 +144,16 @@ def test_rotate_costs_nothing_when_upright(ocr, bill, monkeypatch):
     monkeypatch.setattr(ocr, "detect", lambda g: calls.append(1) or detect(g))
     ocr.read(bill, rotate=True)
     assert len(calls) == 1
+
+
+def test_words(ocr, bill):
+    res = ocr.read(bill, words=True)
+    for r in res:
+        assert " ".join(w["text"] for w in r["words"]) == r["text"]
+        xs = [(w["box"][0][0], w["box"][1][0]) for w in r["words"]]
+        assert xs[0][0] >= r["box"][0][0] - .1 and xs[-1][1] <= r["box"][1][0] + .1
+        assert all(a < b for a, b in xs) and all(p[1] <= q[0] + .1 for p, q in zip(xs, xs[1:]))
+    line = next(r for r in res if r["text"].startswith("Số 12"))
+    w = np.array(line["words"][1]["box"])                    # đọc lại đúng vùng của từ "12"
+    x, y = w.min(0).astype(int)
+    assert "12" in " ".join(texts(ocr.read(bill, region=(x, y, *(np.ptp(w, 0).astype(int) + 1)))))

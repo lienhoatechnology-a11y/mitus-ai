@@ -23,3 +23,20 @@ def decode(ids, probs=None):
                 conf.append(float(probs[k]))
         prev = i
     return "".join(out).strip(), (sum(conf) / len(conf) if conf else 0.0)
+
+
+def decode_words(ids, probs):
+    """Tách kết quả CTC thành từ: [(chữ, độ tin, bước đầu, bước cuối)]. Ranh giới hai từ là chỗ mạng đọc ra dấu cách."""
+    out, cur, prev, start = [], [], 0, 0.
+    for k, i in enumerate([*map(int, ids), 0]):
+        if i and i != prev:
+            if CHARS[i - 1] == " ":
+                if cur:
+                    out.append((cur, start, k + .5))
+                cur, start = [], k + .5
+            else:
+                cur.append((CHARS[i - 1], float(probs[k])))
+        prev = i
+    if cur:
+        out.append((cur, start, float(len(ids))))
+    return [("".join(c for c, _ in w), sum(p for _, p in w) / len(w), a, b) for w, a, b in out]

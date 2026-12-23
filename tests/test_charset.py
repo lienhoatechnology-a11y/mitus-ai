@@ -1,4 +1,4 @@
-from mitus.charset import CHARS, NUM_CLASSES, decode, encode
+from mitus.charset import CHARS, NUM_CLASSES, decode, decode_words, encode
 
 
 def test_no_duplicate():
@@ -21,3 +21,9 @@ def test_repeated_char_needs_blank():
 
 def test_empty():
     assert decode([0, 0, 0], [1, 1, 1]) == ("", 0.0)
+
+
+def test_words():
+    ids = [0, *encode("a"), 0, *encode(" "), 0, *encode("bb"), 0]
+    assert decode_words(ids, [1] * len(ids)) == [("a", 1, 0, 3.5), ("b", 1, 3.5, 8)]
+    assert decode_words([0, 0], [1, 1]) == []

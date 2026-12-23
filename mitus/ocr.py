@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-from .charset import decode
+from .charset import decode, decode_words
 from .image import to_gray
 from .layout import group_columns, group_rows
 
@@ -84,6 +84,13 @@ def trust(res):
     """Độ tin trung bình theo số ký tự của một kết quả đọc."""
     n = sum(len(r["text"]) for r in res)
     return sum(r["conf"] * len(r["text"]) for r in res) / n if n else 0.
+
+
+def with_words(res):
+    """Mọi thứ có "box" trong kết quả: từng dòng rồi từng từ của dòng."""
+    for r in res:
+        yield r
+        yield from r.get("words", ())
 
 
 def unturn(p, k, h, w):
@@ -223,8 +230,8 @@ class MitusOCR:
                 return boxes
             s = min(1, s * 2) if s < 1 else 2
 
-    def recognize(self, ims):
-        """Danh sách ảnh xám cao 32 -> [(chữ, độ tin)]."""
+    def recognize(self, ims, words=False):
+        """Danh sách ảnh xám cao 32 -> [(chữ, độ tin)], words=True thì thêm [(từ, độ tin, đầu, cuối)] với đầu, cuối là phần 0..1 của bề rộng."""
         out, order = [None] * len(ims), sorted(range(len(ims)), key=lambda i: ims[i].shape[1])
         for k in range(0, len(ims), BATCH):
             part = order[k:k + BATCH]
@@ -237,9 +244,12 @@ class MitusOCR:
             ids, probs = self.run("rec", x)
             for i, a, p in zip(part, ids.tolist(), probs.tolist()):
                 out[i] = decode(a, p)
+                if words:
+                    end = ims[i].shape[1] / 4                # mỗi bước của mạng rộng 4 px, phần sau đó là lề đệm
+                    out[i] += ([(t, c, min(1., u / end), min(1., v / end)) for t, c, u, v in decode_words(a, p)],)
         return out
 
-    def read(self, img, *, min_conf=0., symbols=False, region=None, order="rows", rotate=False):
+    def read(self, img, *, min_conf=0., symbols=False, region=None, order="rows", rotate=False, words=False):
         """Đọc một ảnh -> [{"text", "conf", "row", "box"}] theo thứ tự đọc.
 
         conf: độ tin 0..1. row: số hàng, các ô cùng hàng trong bảng có cùng số. box: 4 góc, từ trên trái theo chiều kim đồng hồ.
@@ -249,6 +259,7 @@ class MitusOCR:
         region: (x, y, rộng, cao) nếu chỉ cần đọc một vùng; toạ độ trả về vẫn theo cả ảnh.
         order: "rows" đọc theo hàng (hoá đơn, bảng), "columns" đọc hết cột trái rồi sang cột phải (báo, tờ rơi).
         rotate: ảnh đọc ra độ tin thấp thì thử thêm ba hướng xoay 90 độ; box vẫn theo ảnh gốc, bắt đầu từ góc trên trái của chữ.
+        words: mỗi dòng có thêm "words": [{"text", "conf", "box"}] cho từng từ.
         """
         group = {"rows": group_rows, "columns": group_columns}.get(order)
         if not group:
@@ -259,24 +270,27 @@ class MitusOCR:
         if min(x0, y0) < 0 or min(w, h) < 1 or x0 >= g.shape[1] or y0 >= g.shape[0]:
             raise ValueError(f"region {tuple(region)} nằm ngoài ảnh rộng {g.shape[1]}, cao {g.shape[0]}")
         g = g[y0:y0 + h, x0:x0 + w]
-        res = self._read(g, group, min_conf, symbols)
+        opts = group, min_conf, symbols, words
+        res = self._read(g, *opts)
         if rotate and trust(res) < .9:                       # đúng chiều thì độ tin luôn trên 0,95
-            turned = [(res, 0)] + [(self._read(np.rot90(g, k), group, min_conf, symbols), k) for k in (2, 1, 3)]
+            turned = [(res, 0)] + [(self._read(np.rot90(g, k), *opts), k) for k in (2, 1, 3)]
             res, k = max(turned, key=lambda r: trust(r[0]) * sum(len(l["text"]) for l in r[0]) ** .5)   # vài ký tự rác tin cậy cao không được thắng
-            for r in res:
+            for r in with_words(res):
                 r["box"] = unturn(r["box"], k, *g.shape)
-        for r in res:
+        for r in with_words(res):
             r["box"] = (r["box"] + np.array([x0, y0])).round(1).tolist()
         self._local.timing["total"] = (time.perf_counter() - t0) * 1e3
         return res
 
-    def _read(self, g, group, min_conf, symbols):
+    def _read(self, g, group, min_conf, symbols, words):
         t1 = time.perf_counter()
         rows = [(i, b) for i, r in enumerate(group(self.detect(g))) for b in r]
         t2 = time.perf_counter()
         cut = [crop(g, b) for _, b in rows]
+        slab = lambda p, a, b: np.stack([p[0] + (p[1] - p[0]) * a, p[0] + (p[1] - p[0]) * b, p[3] + (p[2] - p[3]) * b, p[3] + (p[2] - p[3]) * a])
         res = [{"text": t, "conf": round(c, 4), "row": i, "box": p.astype(float)}
-               for (i, _), (p, _), (t, c) in zip(rows, cut, self.recognize([a for _, a in cut]))
+               | ({"words": [{"text": s, "conf": round(q, 4), "box": slab(p.astype(float), u, v)} for s, q, u, v in more[0]]} if words else {})
+               for (i, _), (p, _), (t, c, *more) in zip(rows, cut, self.recognize([a for _, a in cut], words))
                if round(c, 4) >= min_conf and t and (symbols or any(map(str.isalnum, t)))]
         t3 = time.perf_counter()
         self._local.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t1) * 1e3}

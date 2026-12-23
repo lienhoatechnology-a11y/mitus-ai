@@ -287,6 +287,14 @@ class MitusOCR:
         """Như read() nhưng trả về một chuỗi: mỗi hàng một dòng, các ô cùng hàng cách nhau bằng tab."""
         return "\n".join("\t".join(r["text"] for r in row) for _, row in groupby(self.read(img, **kw), key=lambda r: r["row"]))
 
+    def read_lines(self, imgs):
+        """Mỗi ảnh là đúng một dòng chữ, đã cắt sát -> [(chữ, độ tin)]. Bỏ qua bước dò nên nhanh hơn read()."""
+        out = []
+        for g in map(to_gray, imgs):
+            h, w = g.shape
+            out.append(cv2.resize(g, (max(8, round(w * 32 / h)), 32), interpolation=cv2.INTER_AREA if h > 32 else cv2.INTER_CUBIC))
+        return self.recognize(out)
+
     def _read(self, g, group, min_conf, symbols, words):
         t1 = time.perf_counter()
         rows = [(i, b) for i, r in enumerate(group(self.detect(g))) for b in r]

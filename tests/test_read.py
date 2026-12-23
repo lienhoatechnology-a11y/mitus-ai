@@ -163,3 +163,14 @@ def test_read_text(ocr, bill):
     lines = ocr.read_text(bill).split("\n")
     assert "Nước mắm cốt 500ml\t1\t65.000\t65.000" in lines
     assert ocr.read_text(np.full((99, 99), 255, np.uint8)) == ""
+
+
+def test_read_lines(ocr, bill):
+    res = ocr.read(bill)
+    cuts = []
+    for r in res:
+        (x0, y0), (x1, y1) = np.floor(np.min(r["box"], 0)).astype(int), np.ceil(np.max(r["box"], 0)).astype(int)
+        cuts.append(np.dstack([bill[y0:y1, x0:x1]] * 3))
+    got = [t for t, _ in ocr.read_lines(cuts)]
+    assert sum(a == b for a, b in zip(got, texts(res))) >= len(res) - 2
+    assert ocr.read_lines([]) == []

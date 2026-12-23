@@ -50,3 +50,7 @@ Cách cắt dòng và dữ liệu train đã được chỉnh sau khi xem lỗi 
 
 - Chưa học chữ viết tay, chữ dọc, chữ nghiêng quá 45°.
 - Chưa được kiểm trên ảnh chụp bằng điện thoại, và chưa đo trên GPU yếu hơn RTX 2060.
+
+## Giấy phép
+
+[MIT](LICENSE), áp dụng cho cả mã nguồn và trọng số trong `weights/`.

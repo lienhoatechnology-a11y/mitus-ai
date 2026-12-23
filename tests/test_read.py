@@ -80,3 +80,9 @@ def test_min_conf(ocr, bill):
     full = ocr.read(bill)
     cut = sorted(r["conf"] for r in full)[10]
     assert ocr.read(bill, min_conf=cut) == [r for r in full if r["conf"] >= cut]
+
+
+def test_symbols(ocr, bill, monkeypatch):
+    monkeypatch.setattr(ocr, "recognize", lambda ims: [("***", .9), ("", 0.)] + [("a1", .9)] * (len(ims) - 2))
+    assert len(ocr.read(bill)) == 39
+    assert texts(ocr.read(bill, symbols=True))[0] == "***" and len(ocr.read(bill, symbols=True)) == 40

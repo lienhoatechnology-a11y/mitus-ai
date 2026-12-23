@@ -86,3 +86,15 @@ def test_symbols(ocr, bill, monkeypatch):
     monkeypatch.setattr(ocr, "recognize", lambda ims: [("***", .9), ("", 0.)] + [("a1", .9)] * (len(ims) - 2))
     assert len(ocr.read(bill)) == 39
     assert texts(ocr.read(bill, symbols=True))[0] == "***" and len(ocr.read(bill, symbols=True)) == 40
+
+
+def test_region(ocr, bill):
+    full = {r["text"]: np.array(r["box"]) for r in ocr.read(bill)}
+    part = ocr.read(bill, region=(0, 0, 640, 200))
+    assert 3 <= len(part) < 15
+    for r in part[:3]:
+        assert np.abs(full[r["text"]] - r["box"]).max() < 4
+    low = ocr.read(bill, region=(0, 400, 640, 250))[2]
+    assert np.abs(full[low["text"]] - low["box"]).max() < 4
+    with pytest.raises(ValueError, match="region"):
+        ocr.read(bill, region=(700, 0, 10, 10))

@@ -78,3 +78,9 @@ def test_multi_page(capsys, tmp_path):
     with Image.open(CARD) as im:
         im.save(p, save_all=True, append_images=[im])
     assert list(json.loads(run(capsys, p, "--json")[1])) == [str(p), f"{p}#2"]
+
+
+def test_out(capsys, tmp_path):
+    code, out, _ = run(capsys, CARD, "-o", tmp_path / "kq.txt")
+    assert code == 0 and out == ""
+    assert (tmp_path / "kq.txt").read_bytes().startswith("XƯỞNG GỐM".encode())

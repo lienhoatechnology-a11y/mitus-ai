@@ -1,5 +1,6 @@
 """Dòng lệnh: python -m mitus anh.png [thêm ảnh] [--json]. Xem --help."""
 import argparse
+import contextlib
 import glob
 import json
 import os
@@ -14,6 +15,7 @@ def parser():
     ap.add_argument("images", nargs="+", help="ảnh hoặc thư mục cần đọc, dùng được *.png")
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
     ap.add_argument("--json", action="store_true", help="in một đối tượng JSON {tên ảnh: các dòng}")
+    ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"], help="mặc định: tự chọn CUDA > DirectML > CPU")
     ap.add_argument("--det-size", type=int, default=960, help="cỡ ô dò, giảm để nhanh hơn khi chữ to (mặc định 960)")
     return ap
@@ -43,20 +45,21 @@ def main(argv=None):
     if not files:
         print("mitus: không có ảnh nào", file=sys.stderr)
         return 1
-    for p in files:
-        try:
-            for n, g in enumerate(pages(p), 1):
-                name = f"{p}#{n}" if n > 1 else p
-                r = ocr.read(g)
-                if a.json:
-                    res[name] = r
-                    continue
-                if len(files) > 1 or n > 1:
-                    print(f"== {name}")
-                print("\n".join(l["text"] for l in r), flush=True)
-        except (OSError, ValueError) as e:
-            bad += 1
-            print(f"mitus: {p}: {e}", file=sys.stderr)
-    if a.json:
-        print(json.dumps(res, ensure_ascii=False))
+    with open(a.out, "w", encoding="utf-8", newline="\n") if a.out else contextlib.nullcontext(sys.stdout) as out:
+        for p in files:
+            try:
+                for n, g in enumerate(pages(p), 1):
+                    name = f"{p}#{n}" if n > 1 else p
+                    r = ocr.read(g)
+                    if a.json:
+                        res[name] = r
+                        continue
+                    if len(files) > 1 or n > 1:
+                        print(f"== {name}", file=out)
+                    print("\n".join(l["text"] for l in r), file=out, flush=True)
+            except (OSError, ValueError) as e:
+                bad += 1
+                print(f"mitus: {p}: {e}", file=sys.stderr)
+        if a.json:
+            print(json.dumps(res, ensure_ascii=False), file=out)
     return 1 if bad else 0

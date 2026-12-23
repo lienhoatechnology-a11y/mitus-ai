@@ -67,10 +67,12 @@ def crop(g, box):
     (w, h), t = box[1], math.radians(box[2])
     u, v = np.array([math.cos(t), math.sin(t)]) * w / 2, np.array([-math.sin(t), math.cos(t)]) * h / 2
     pts = np.float32([box[0] - u - v, box[0] + u - v, box[0] + u + v, box[0] - u + v])
-    w, h = max(1, round(w)), max(1, round(h))
+    W = max(8, round(w * 32 / h))
+    w, h = (max(1, round(w)), round(h)) if h > 32 else (W, 32)                               # dòng thấp: phóng thẳng tới cao 32
     dst = np.float32([[0, 0], [w, 0], [w, h], [0, h]]) - .5
-    a = cv2.warpPerspective(g, cv2.getPerspectiveTransform(pts - .5, dst), (w, h), borderMode=cv2.BORDER_REPLICATE)
-    return pts, cv2.resize(a, (max(8, round(w * 32 / h)), 32), interpolation=cv2.INTER_AREA if h > 32 else cv2.INTER_LINEAR)
+    a = cv2.warpPerspective(g, cv2.getPerspectiveTransform(pts - .5, dst), (w, h), flags=cv2.INTER_LINEAR if h > 32 else cv2.INTER_CUBIC,
+                            borderMode=cv2.BORDER_REPLICATE)
+    return pts, a if h == 32 else cv2.resize(a, (W, 32), interpolation=cv2.INTER_AREA)
 
 
 class MitusOCR:

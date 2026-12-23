@@ -71,11 +71,12 @@ def crop(g, box):
 
 
 class MitusOCR:
-    def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960):
+    def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960, threads=0):
         have = ort.get_available_providers()
         if "CUDAExecutionProvider" in have and hasattr(ort, "preload_dlls"):
             ort.preload_dlls()
         self.weights, self.det_size, self.nets, self.timing = weights, det_size, {}, {}
+        self.threads = threads                               # số luồng CPU, 0: để onnxruntime tự chọn
         for d in EP if device == "auto" else [device]:
             if EP[d][0] not in have:
                 continue
@@ -96,6 +97,7 @@ class MitusOCR:
             o.log_severity_level = 3
             if not self.gpu:
                 o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                o.intra_op_num_threads = self.threads
             if self.gpu:
                 o.enable_mem_pattern = False                 # DirectML bắt buộc
                 for k, v in (("n", n), ("h", h), ("w", w)):

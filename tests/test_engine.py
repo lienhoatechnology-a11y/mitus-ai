@@ -24,3 +24,9 @@ def test_cpu_does_not_spin(monkeypatch):
     log = spy(monkeypatch)
     MitusOCR(device="cpu")
     assert all(o.get_session_config_entry("session.intra_op.allow_spinning") == "0" for _, o, _ in log)
+
+
+def test_threads(monkeypatch):
+    log = spy(monkeypatch)
+    MitusOCR(device="cpu", threads=2)
+    assert log[0][1].intra_op_num_threads == 2

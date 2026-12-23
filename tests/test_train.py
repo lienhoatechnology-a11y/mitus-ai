@@ -88,3 +88,17 @@ def test_interrupt_keeps_progress(go, monkeypatch, capsys):
     assert ckpt(d)["step"] == 3 and "--resume" in capsys.readouterr().out
     d = go([.5], "--steps", 5, "--resume")
     assert ckpt(d)["step"] == 5
+
+
+def test_nan_loss_stops(go, monkeypatch, tmp_path):
+    ctc = train.F.ctc_loss
+    monkeypatch.setattr(train.F, "ctc_loss", lambda *a, **kw: ctc(*a, **kw) * float("nan"))
+    with pytest.raises(SystemExit, match="--lr"):
+        go([], "--steps", 99)
+    assert not (tmp_path / "rec.ckpt").exists()
+
+
+def test_nan_at_last_step_still_saves(go, monkeypatch):
+    ctc, n = train.F.ctc_loss, []
+    monkeypatch.setattr(train.F, "ctc_loss", lambda *a, **kw: n.append(1) or ctc(*a, **kw) * (float("nan") if len(n) == 3 else 1))
+    assert ckpt(go([.5], "--steps", 3))["best"] == .5

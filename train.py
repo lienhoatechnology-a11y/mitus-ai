@@ -153,10 +153,11 @@ def main(argv=None):
         print(f"Lượt này đã xong {start} bước. Muốn train thêm thì tăng --steps.", flush=True)
         return
     os.makedirs(WEIGHTS, exist_ok=True)
+
     def keep(step):
         save({"m": m.state_dict(), "opt": opt.state_dict(), "sch": sch.state_dict(), "sc": sc.state_dict(), "best": best, "step": step}, ck)
 
-    step = start
+    step, lost = start, 0
     try:
         for step, b in enumerate(dl, start + 1):
             x = b[0].to(dev, non_blocking=True).float() / 255
@@ -168,6 +169,11 @@ def main(argv=None):
                 loss = F.ctc_loss(o.log_softmax(-1).transpose(0, 1), b[1].to(dev), L, b[2], zero_infinity=True)
             else:
                 loss = det_loss(o, b[1].to(dev))
+            lost = 0 if torch.isfinite(loss) else lost + 1
+            if lost > 20:
+                raise SystemExit(f"Loss không còn là số từ bước {step - 20}. Giảm --lr rồi chạy lại với --resume.")
+            if lost:
+                continue
             opt.zero_grad(set_to_none=True)
             sc.scale(loss).backward()
             sc.unscale_(opt)
@@ -175,7 +181,7 @@ def main(argv=None):
             sc.step(opt), sc.update(), sch.step()
             if step % 100 == 0:
                 run = loss.item() if run is None else .8 * run + .2 * loss.item()
-            if step % 500 == 0 or step == a.steps:
+            if step % 500 == 0 or step >= a.steps:           # >= vì bước cuối có thể vừa bị bỏ qua do NaN
                 v, msg = evaluate(a.kind, m, val, dev)
                 if v > best:
                     best = v

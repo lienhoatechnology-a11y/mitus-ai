@@ -3,9 +3,13 @@ import argparse
 import os
 
 import torch
-from torch.onnx._internal import onnx_proto_utils
 
 from mitus.model import DetExport, MitusDet, MitusRec, RecExport
+
+try:
+    from torch.onnx._internal.torchscript_exporter import onnx_proto_utils   # PyTorch 2.9 trở lên
+except ImportError:
+    from torch.onnx._internal import onnx_proto_utils
 
 # Bộ xuất cũ chỉ cần gói `onnx` cho toán tử onnxscript tự chế, ở đây không có cái nào.
 onnx_proto_utils._add_onnxscript_fn = lambda model, _: model

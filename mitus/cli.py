@@ -37,6 +37,7 @@ def parser():
     ap.add_argument("--device-id", type=int, help="chọn GPU khi máy có nhiều card")
     ap.add_argument("--weights", help="thư mục trọng số khác")
     ap.add_argument("--time", action="store_true", help="in thời gian từng khâu ra stderr")
+    ap.add_argument("--info", action="store_true", help="in thông tin máy và thiết bị đang dùng rồi thoát")
     return ap
 
 
@@ -69,6 +70,25 @@ def clipboard():
     return im
 
 
+def info(ocr):
+    """Mọi thứ cần gửi kèm khi báo lỗi."""
+    import platform
+    from importlib.metadata import distributions
+
+    import cv2
+    import numpy
+    import onnxruntime
+    packs = sorted({f"{d.metadata['Name']} {d.version}" for d in distributions() if (d.metadata["Name"] or "").lower().startswith("onnxruntime")})
+    print(f"mitus {__version__}, Python {platform.python_version()}, {platform.platform()}")
+    print(f"numpy {numpy.__version__}, OpenCV {cv2.__version__}, {', '.join(packs)}")
+    print(f"onnxruntime hỗ trợ: {', '.join(onnxruntime.get_available_providers())}")
+    print(f"đang dùng: {ocr.device}" + (" fp16" if ocr.half else " fp32"))
+    for d, w in ocr.why.items():
+        print(f"bỏ qua {d}: {w}")
+    if len(packs) > 1:
+        print("CẢNH BÁO: cài chồng nhiều gói onnxruntime thì chỉ một gói có tác dụng, GPU có thể biến mất. Gỡ hết rồi cài lại một gói.")
+
+
 def main(argv=None):
     try:
         return run(argv)
@@ -85,7 +105,7 @@ def run(argv):
             s.reconfigure(encoding="utf-8")
     ap = parser()
     a = ap.parse_args(argv)
-    if not a.images and not a.clipboard:
+    if not a.images and not a.clipboard and not a.info:
         ap.error("cần ít nhất một ảnh, hoặc --clipboard")
     import cv2
 
@@ -93,6 +113,9 @@ def run(argv):
     from .output import STREAM, TSV_HEAD, draw, hocr
     from .ocr import MitusOCR                                # sau parse_args để --help không phải chờ nạp onnxruntime
     ocr = MitusOCR(weights=a.weights, device=a.device, det_size=a.det_size, threads=a.threads, device_id=a.device_id)
+    if a.info:
+        info(ocr)
+        return 0
     source = lambda p: clipboard() if a.clipboard and p == "clipboard" else sys.stdin.buffer.read() if p == "-" else p
     opts = dict(min_conf=a.min_conf, symbols=a.symbols, rotate=a.rotate, words=a.words, region=a.region, order="columns" if a.columns else "rows")
     res, bad, files = {}, 0, expand(a.images, a.recursive) + ["clipboard"] * a.clipboard

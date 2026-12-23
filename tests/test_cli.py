@@ -168,3 +168,8 @@ def test_interrupted(monkeypatch, ocr, error, code):
     monkeypatch.setattr("sys.stdout", __import__("sys").stdout)
     monkeypatch.setattr(ocr, "read", stop)
     assert main([CARD]) == code
+
+
+def test_info(capsys):
+    code, out, _ = run(capsys, "--info")
+    assert code == 0 and "đang dùng: CPUExecutionProvider fp32" in out and "OpenCV" in out

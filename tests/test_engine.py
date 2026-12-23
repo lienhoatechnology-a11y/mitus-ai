@@ -30,3 +30,8 @@ def test_threads(monkeypatch):
     log = spy(monkeypatch)
     MitusOCR(device="cpu", threads=2)
     assert log[0][1].intra_op_num_threads == 2
+
+
+def test_unknown_device():
+    with pytest.raises(ValueError, match="auto, cuda, dml, cpu"):
+        MitusOCR(device="gpu")

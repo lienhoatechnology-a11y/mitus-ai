@@ -8,7 +8,10 @@ import numpy as np
 def _decode(buf, name):
     if not buf.size:
         raise ValueError(f"Tệp ảnh rỗng (0 byte): {name}")
-    img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+    try:
+        img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+    except cv2.error as e:                   # quá số điểm ảnh OpenCV cho phép, dữ liệu hỏng...
+        raise ValueError(f"Không đọc được ảnh: {name} ({e.err or e})") from None
     if img is None:
         raise ValueError(f"Không đọc được ảnh: {name}")
     return img

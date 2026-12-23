@@ -33,3 +33,14 @@ def test_not_an_image(tmp_path):
     p.write_bytes(b"khong phai anh")
     with pytest.raises(ValueError, match="sai.png"):
         to_gray(p)
+
+
+def test_huge_dimensions(tmp_path):
+    import struct
+    import zlib
+    chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+    p = tmp_path / "bom.png"
+    p.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 60000, 60000, 8, 0, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(b"0")) + chunk(b"IEND", b""))
+    with pytest.raises(ValueError, match="bom.png"):
+        to_gray(p)

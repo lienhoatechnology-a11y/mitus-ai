@@ -122,3 +122,7 @@ def test_read_options(capsys, ocr, monkeypatch):
     monkeypatch.setattr(ocr, "read", lambda g, **kw: got.update(kw) or [])
     run(capsys, CARD, "--min-conf", ".5", "--rotate", "--columns", "--words", "--region", 1, 2, 3, 4)
     assert got == dict(min_conf=.5, symbols=False, rotate=True, words=True, region=[1, 2, 3, 4], order="columns")
+
+
+def test_rows(capsys):
+    assert "Nước mắm cốt 500ml\t1\t65.000\t65.000" in run(capsys, SAMPLES / "01_hoa_don.png", "--rows")[1].splitlines()

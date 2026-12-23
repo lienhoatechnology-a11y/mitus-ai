@@ -1,12 +1,18 @@
 """Chuyển kết quả của MitusOCR.read() sang các định dạng khác."""
 import json
 import math
+from itertools import groupby
 from xml.sax.saxutils import escape
 
 
 def as_text(name, res, size, many):
     head = f"== {name}\n" if many else ""
     return head + "\n".join(r["text"] for r in res) + "\n"
+
+
+def as_rows(name, res, size, many):
+    head = f"== {name}\n" if many else ""
+    return head + "\n".join("\t".join(r["text"] for r in row) for _, row in groupby(res, key=lambda r: r["row"])) + "\n"
 
 
 def as_jsonl(name, res, size, many):
@@ -27,7 +33,7 @@ def as_tsv(name, res, size, many):
     return "".join("\t".join(map(str, (name, r["row"], r["conf"], *rect(r["box"]), r["text"]))) + "\n" for r in res)
 
 
-STREAM = {"text": as_text, "jsonl": as_jsonl, "tsv": as_tsv}                # ghi được ngay sau mỗi ảnh
+STREAM = {"text": as_text, "rows": as_rows, "jsonl": as_jsonl, "tsv": as_tsv}                # ghi được ngay sau mỗi ảnh
 
 
 def hocr(pages):

@@ -17,6 +17,7 @@ def parser():
     ap.add_argument("-r", "--recursive", action="store_true", help="đọc cả thư mục con")
     ap.add_argument("-f", "--format", choices=["text", "json", "jsonl", "tsv", "hocr"], default="text",
                     help="text: chữ thuần; json: một đối tượng {tên ảnh: các dòng}; jsonl: mỗi ảnh một dòng JSON, ghi dần; tsv: bảng mở bằng Excel; hocr: chuẩn hOCR")
+    ap.add_argument("--rows", action="store_const", dest="format", const="rows", help="chữ thuần, các ô cùng hàng nằm trên một dòng, cách nhau bằng tab")
     ap.add_argument("--json", action="store_const", dest="format", const="json", help="như --format json")
     ap.add_argument("-o", "--out", help="ghi kết quả ra tệp này (UTF-8) thay vì in ra màn hình")
     ap.add_argument("--draw", metavar="THƯ_MỤC", help="lưu thêm ảnh có khung quanh từng dòng vào thư mục này")

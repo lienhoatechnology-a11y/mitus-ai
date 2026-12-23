@@ -21,6 +21,12 @@ def _flatten(g, alpha):
 
 def _pillow(buf, name):
     from PIL import Image
+    if buf[4:8].tobytes() == b"ftyp" and buf[8:12].tobytes() in (b"heic", b"heix", b"mif1", b"msf1", b"hevc"):
+        try:
+            import pillow_heif
+        except ImportError:
+            raise ValueError(f"{name} là ảnh HEIC, cần cài thêm: pip install pillow-heif") from None
+        pillow_heif.register_heif_opener()
     try:
         with Image.open(io.BytesIO(buf)) as im:
             return to_gray(im)

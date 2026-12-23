@@ -136,3 +136,16 @@ def test_pillow_only_format(tmp_path, bill, ext):
     p = tmp_path / f"a.{ext}"
     Image.fromarray(bill).save(p)
     assert close(to_gray(p), bill)
+
+
+def test_heic(tmp_path, bill):
+    try:
+        import pillow_heif
+    except ImportError:
+        with pytest.raises(ValueError, match="pillow-heif"):
+            to_gray(b"\0\0\0\x18ftypheic" + bytes(16))
+        return
+    pillow_heif.register_heif_opener()
+    p = tmp_path / "iphone.heic"
+    Image.fromarray(bill).convert("RGB").save(p, quality=90)
+    assert close(to_gray(p), bill, 4)

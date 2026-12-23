@@ -44,3 +44,11 @@ def test_no_font_message(cache, monkeypatch):
     monkeypatch.setattr(synth.glob, "glob", lambda *a, **kw: [])
     with pytest.raises(RuntimeError, match="apt install"):
         synth.split_fonts()
+
+
+@pytest.mark.parametrize("names", [["a.ttf"], ["a.ttf", "b.ttf"], [f"{i}.ttf" for i in range(40)]])
+def test_split_never_empty(monkeypatch, names):
+    monkeypatch.setattr(synth, "list_fonts", lambda: names)
+    train, held = synth.split_fonts(True), synth.split_fonts(False)
+    assert train and held and set(train) | set(held) == set(names)
+    assert len(names) == 1 or not set(train) & set(held)

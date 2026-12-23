@@ -161,7 +161,9 @@ def split_fonts(train=True):
     if not f:
         raise RuntimeError("Không tìm thấy font nào vẽ đủ dấu tiếng Việt. Ubuntu/Debian: apt install fonts-noto-core fonts-dejavu")
     held = [p for p in f if zlib.crc32(os.path.basename(p).encode()) % 10 == 0]
-    return [p for p in f if p not in held] if train else held
+    if not held or len(held) == len(f):                      # máy có quá ít font
+        held = f[-1:]
+    return ([p for p in f if p not in held] or f) if train else held
 
 
 def font(path, size):

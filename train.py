@@ -127,7 +127,10 @@ def main(argv=None):
     a.add_argument("--workers", type=int, default=4)
     a.add_argument("--resume", action="store_true", help="train tiếp lượt đang dở (weights/<kind>.ckpt)")
     a.add_argument("--init", action="store_true", help="lượt mới, bắt đầu từ weights/<kind>.pt")
+    a.add_argument("--seed", type=int, help="cố định dữ liệu và khởi tạo để so sánh các lượt (mặc định: theo giờ)")
     a = a.parse_args(argv)
+    if a.seed is not None:
+        torch.manual_seed(a.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     torch.backends.cudnn.benchmark = a.kind == "det"
     bs = a.bs or (128 if a.kind == "rec" else 12)
@@ -137,7 +140,7 @@ def main(argv=None):
         m.load_state_dict(torch.load(path, map_location="cpu"))
     m.to(dev)
     val = val_set(a.kind)
-    seed = int(time.time())
+    seed = int(time.time()) if a.seed is None else a.seed
     dl = DataLoader(DS(bs, True, seed), batch_size=None, num_workers=a.workers, prefetch_factor=2 if a.workers else None, pin_memory=dev == "cuda")
     opt = torch.optim.AdamW(m.parameters(), a.lr, weight_decay=.02)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.steps + 1, pct_start=.08)

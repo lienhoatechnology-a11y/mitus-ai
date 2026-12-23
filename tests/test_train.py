@@ -102,3 +102,12 @@ def test_nan_at_last_step_still_saves(go, monkeypatch):
     ctc, n = train.F.ctc_loss, []
     monkeypatch.setattr(train.F, "ctc_loss", lambda *a, **kw: n.append(1) or ctc(*a, **kw) * (float("nan") if len(n) == 3 else 1))
     assert ckpt(go([.5], "--steps", 3))["best"] == .5
+
+
+def test_seed(go):
+    runs = []
+    for _ in range(2):
+        d = go([.5], "--steps", 2, "--seed", 7)
+        runs.append(torch.load(d / "rec.pt"))
+        (d / "rec.pt").unlink()
+    assert all(torch.equal(v, runs[1][k]) for k, v in runs[0].items())

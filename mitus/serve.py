@@ -3,7 +3,9 @@
     curl --data-binary @anh.png http://127.0.0.1:8765/read
 """
 import argparse
+import hmac
 import json
+import os
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -71,6 +73,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path != "/read":
             return self.reply(404, {"error": "chỉ có POST /read"})
+        if self.server.token and not hmac.compare_digest((self.headers.get("Authorization") or "").encode(), f"Bearer {self.server.token}".encode()):
+            return self.reply(401, {"error": "thiếu hoặc sai mã truy cập"})
         size = self.headers.get("Content-Length") or ""
         if not size.isdecimal():
             return self.reply(411, {"error": "thiếu Content-Length hợp lệ"})
@@ -87,10 +91,13 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, {"lines": lines, "ms": round(self.server.ocr.timing["total"], 1)})
 
 
-def make_server(ocr, host="127.0.0.1", port=8765, max_mb=20):
+def make_server(ocr, host="127.0.0.1", port=8765, max_mb=20, token=""):
+    if host not in ("127.0.0.1", "localhost", "::1") and not token:
+        raise ValueError(f"Nghe trên {host} là mở cho máy khác: cần đặt biến môi trường MITUS_TOKEN")
     s = ThreadingHTTPServer((host, port), Handler)
     s.daemon_threads = True
     s.ocr, s.max_bytes = ocr, max_mb << 20
+    s.token = token
     s.images, s.count = 0, threading.Lock()
     return s
 
@@ -107,7 +114,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     from .ocr import MitusOCR
     ocr = MitusOCR(device=a.device).warmup()
-    s = make_server(ocr, a.host, a.port, a.max_mb)
+    s = make_server(ocr, a.host, a.port, a.max_mb, os.environ.get("MITUS_TOKEN", ""))
     print(f"Mitus đang nghe ở http://{a.host}:{a.port} ({ocr.device})", flush=True)
     try:
         s.serve_forever()

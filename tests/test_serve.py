@@ -63,3 +63,12 @@ def test_health(start):
     code, h = call("GET", "/health")
     assert code == 200 and h["ok"] and h["images"] == 1 and h["device"] == "CPUExecutionProvider"
     assert call("GET", "/")[0] == 404
+
+
+def test_token(start, ocr):
+    with pytest.raises(ValueError, match="MITUS_TOKEN"):
+        make_server(ocr, "0.0.0.0", 0)
+    call = start(token="ma-thu")
+    assert call("POST", "/read", CARD)[0] == 401
+    assert call("POST", "/read", CARD, {"Authorization": "Bearer sai"})[0] == 401
+    assert call("POST", "/read", CARD, {"Authorization": "Bearer ma-thu"})[0] == 200

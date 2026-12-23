@@ -11,7 +11,7 @@ import onnxruntime as ort
 
 from .charset import decode
 from .image import to_gray
-from .layout import group_rows
+from .layout import group_columns, group_rows
 
 EP = {"cuda": ("CUDAExecutionProvider", {"cudnn_conv_algo_search": "HEURISTIC"}),
       "dml": ("DmlExecutionProvider", {"performance_preference": "high_performance"}),
@@ -227,7 +227,7 @@ class MitusOCR:
                 out[i] = decode(a, p)
         return out
 
-    def read(self, img, *, min_conf=0., symbols=False, region=None):
+    def read(self, img, *, min_conf=0., symbols=False, region=None, order="rows"):
         """Đọc một ảnh -> [{"text", "conf", "row", "box"}] theo thứ tự đọc.
 
         conf: độ tin 0..1. row: số hàng, các ô cùng hàng trong bảng có cùng số. box: 4 góc, từ trên trái theo chiều kim đồng hồ.
@@ -235,7 +235,11 @@ class MitusOCR:
         min_conf: bỏ các dòng có độ tin thấp hơn mức này (0..1).
         symbols: giữ cả dòng không có chữ hay số nào, ví dụ "***" (dễ lẫn nét kẻ).
         region: (x, y, rộng, cao) nếu chỉ cần đọc một vùng; toạ độ trả về vẫn theo cả ảnh.
+        order: "rows" đọc theo hàng (hoá đơn, bảng), "columns" đọc hết cột trái rồi sang cột phải (báo, tờ rơi).
         """
+        group = {"rows": group_rows, "columns": group_columns}.get(order)
+        if not group:
+            raise ValueError(f"order phải là rows hoặc columns, đang nhận {order!r}")
         t0 = time.perf_counter()
         g = to_gray(img)
         x0, y0, w, h = region or (0, 0, g.shape[1], g.shape[0])
@@ -243,7 +247,7 @@ class MitusOCR:
             raise ValueError(f"region {tuple(region)} nằm ngoài ảnh rộng {g.shape[1]}, cao {g.shape[0]}")
         g = g[y0:y0 + h, x0:x0 + w]
         t1 = time.perf_counter()
-        rows = [(i, b) for i, r in enumerate(group_rows(self.detect(g))) for b in r]
+        rows = [(i, b) for i, r in enumerate(group(self.detect(g))) for b in r]
         t2 = time.perf_counter()
         cut = [crop(g, b) for _, b in rows]
         res = [{"text": t, "conf": round(c, 4), "row": i, "box": (p.astype(float) + [x0, y0]).round(1).tolist()}

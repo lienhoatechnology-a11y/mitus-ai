@@ -106,3 +106,14 @@ def test_row_numbers(ocr, bill):
         rows.setdefault(r["row"], []).append(r["text"])
     assert ["Nước mắm cốt 500ml", "1", "65.000", "65.000"] in rows.values()
     assert list(rows) == sorted(rows)
+
+
+def test_two_column_page(ocr):
+    from mitus.ocr import to_gray
+    a, b = (to_gray(SAMPLES / f"{n}.png")[:500] for n in ("02_doan_van", "07_english"))
+    page = np.full((500, 1800), 255, np.uint8)
+    page[:, :900], page[:, 900:] = a, b
+    got = " ".join(texts(ocr.read(page, order="columns")))
+    assert got.index("Buổi sáng") < got.index("ngã ba") < got.index("Getting Started") < got.index("grind size")
+    with pytest.raises(ValueError, match="order"):
+        ocr.read(page, order="cot")

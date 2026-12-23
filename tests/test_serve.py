@@ -48,3 +48,10 @@ def test_options(start):
     assert 1 <= len(res) < 7 and res[0]["words"]
     for bad in ("la=1", "words=co", "order=x", "region=1,2", "min_conf=a"):
         assert call("POST", f"/read?{bad}", CARD)[0] == 400, bad
+
+
+def test_size_limit(start):
+    call = start(max_mb=1)
+    assert call("POST", "/read", headers={"Content-Length": str(5 << 30)})[0] == 413     # không gửi thân: phải bị chặn ngay
+    assert call("POST", "/read", headers={"Content-Length": "-5"})[0] == 411
+    assert call("POST", "/read", CARD)[0] == 200

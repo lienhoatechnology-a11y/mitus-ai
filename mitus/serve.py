@@ -63,7 +63,12 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path != "/read":
             return self.reply(404, {"error": "chỉ có POST /read"})
-        size = int(self.headers.get("Content-Length") or 0)
+        size = self.headers.get("Content-Length") or ""
+        if not size.isdecimal():
+            return self.reply(411, {"error": "thiếu Content-Length hợp lệ"})
+        size = int(size)
+        if size > self.server.max_bytes:
+            return self.reply(413, {"error": f"tệp quá lớn, tối đa {self.server.max_bytes >> 20} MB"})
         try:
             opts = options(url.query)
             lines = self.server.ocr.read(self.body(size), **opts)
@@ -72,10 +77,10 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, {"lines": lines, "ms": round(self.server.ocr.timing["total"], 1)})
 
 
-def make_server(ocr, host="127.0.0.1", port=8765):
+def make_server(ocr, host="127.0.0.1", port=8765, max_mb=20):
     s = ThreadingHTTPServer((host, port), Handler)
     s.daemon_threads = True
-    s.ocr = ocr
+    s.ocr, s.max_bytes = ocr, max_mb << 20
     return s
 
 
@@ -87,10 +92,11 @@ def main(argv=None):
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--device", choices=["auto", "cuda", "dml", "cpu"])
+    ap.add_argument("--max-mb", type=int, default=20, help="cỡ tệp tối đa")
     a = ap.parse_args(argv)
     from .ocr import MitusOCR
     ocr = MitusOCR(device=a.device).warmup()
-    s = make_server(ocr, a.host, a.port)
+    s = make_server(ocr, a.host, a.port, a.max_mb)
     print(f"Mitus đang nghe ở http://{a.host}:{a.port} ({ocr.device})", flush=True)
     try:
         s.serve_forever()

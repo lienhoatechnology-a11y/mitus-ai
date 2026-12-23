@@ -70,7 +70,9 @@ def crop(g, box):
     W = max(8, round(w * 32 / h))
     w, h = (max(1, round(w)), round(h)) if h > 32 else (W, 32)                               # dòng thấp: phóng thẳng tới cao 32
     dst = np.float32([[0, 0], [w, 0], [w, h], [0, h]]) - .5
-    a = cv2.warpPerspective(g, cv2.getPerspectiveTransform(pts - .5, dst), (w, h), flags=cv2.INTER_LINEAR if h > 32 else cv2.INTER_CUBIC,
+    x0, y0 = np.clip(np.floor(pts.min(0)).astype(int) - 3, 0, [g.shape[1] - 1, g.shape[0] - 1])   # chỉ lấy vùng quanh dòng
+    x1, y1 = np.maximum(np.ceil(pts.max(0)).astype(int) + 3, [x0 + 1, y0 + 1])
+    a = cv2.warpPerspective(g[y0:y1, x0:x1], cv2.getPerspectiveTransform(np.float32(pts - .5 - [x0, y0]), dst), (w, h), flags=cv2.INTER_LINEAR if h > 32 else cv2.INTER_CUBIC,
                             borderMode=cv2.BORDER_REPLICATE)
     return pts, a if h == 32 else cv2.resize(a, (W, 32), interpolation=cv2.INTER_AREA)
 

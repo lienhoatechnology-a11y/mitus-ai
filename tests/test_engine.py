@@ -174,3 +174,9 @@ def test_close():
         assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
     assert not m.nets
     assert len(m.read(SAMPLES / "05_danh_thiep.png")) == 7
+
+
+def test_device_id(monkeypatch):
+    log = fake_gpu(monkeypatch, lambda path: False)
+    MitusOCR(device="dml", device_id=1)
+    assert log[0][2] == [("DmlExecutionProvider", {"device_id": "1"})]

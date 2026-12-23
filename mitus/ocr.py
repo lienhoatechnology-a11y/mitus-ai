@@ -74,7 +74,7 @@ def crop(g, box):
 
 
 class MitusOCR:
-    def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960, threads=0):
+    def __init__(self, weights=os.path.join(os.path.dirname(__file__), "..", "weights"), device="auto", det_size=960, threads=0, device_id=None):
         if device != "auto" and device not in EP:
             raise ValueError(f"device phải là auto, {', '.join(EP)}; đang nhận {device!r}")
         if not 64 <= det_size <= 8192:
@@ -94,6 +94,8 @@ class MitusOCR:
                 why[d] = f"onnxruntime đang cài không có {EP[d][0]}"
                 continue
             self.ep, self.gpu, self.half = EP[d], d != "cpu", half
+            if self.gpu and device_id is not None:           # performance_preference sẽ át device_id nên bỏ đi
+                self.ep = (EP[d][0], {k: v for k, v in EP[d][1].items() if k != "performance_preference"} | {"device_id": str(device_id)})
             self.lut = (np.arange(256) / 255).astype(np.float16 if half else np.float32)
             try:
                 self.device = self.net("rec", BATCH, 32, 320).get_providers()[0]

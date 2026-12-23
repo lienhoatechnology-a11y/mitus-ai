@@ -180,3 +180,11 @@ def test_device_id(monkeypatch):
     log = fake_gpu(monkeypatch, lambda path: False)
     MitusOCR(device="dml", device_id=1)
     assert log[0][2] == [("DmlExecutionProvider", {"device_id": "1"})]
+
+
+def test_warmup(monkeypatch):
+    log = fake_gpu(monkeypatch, lambda path: "fp16" in path)
+    m = MitusOCR().warmup([(400, 700)])
+    n = len(log)
+    m.read(SAMPLES / "05_danh_thiep.png")                    # 400 x 700
+    assert len(log) == n

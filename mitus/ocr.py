@@ -112,6 +112,14 @@ class MitusOCR:
             raise RuntimeError(f"Không chạy được trên {device}. " + "; ".join(f"{d}: {w}" for d, w in why.items()))
         self.why = why                                       # vì sao bỏ qua các thiết bị ưu tiên hơn
 
+    def warmup(self, sizes=()):
+        """Mở và chạy thử trước các phiên. sizes: các cỡ ảnh (cao, rộng) sẽ gặp; trống thì chỉ chuẩn bị phần đọc dòng."""
+        for w in WIDTHS if self.gpu else WIDTHS[:1]:
+            self.run("rec", np.zeros((BATCH, 1, 32, w), np.uint8))
+        for h, w in sizes:
+            self.detect(np.zeros((h, w), np.uint8))
+        return self
+
     def close(self):
         """Bỏ mọi phiên để trả bộ nhớ. Đọc tiếp sau đó vẫn được, phiên sẽ mở lại."""
         with self.lock:

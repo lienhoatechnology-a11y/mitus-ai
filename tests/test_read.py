@@ -98,3 +98,11 @@ def test_region(ocr, bill):
     assert np.abs(full[low["text"]] - low["box"]).max() < 4
     with pytest.raises(ValueError, match="region"):
         ocr.read(bill, region=(700, 0, 10, 10))
+
+
+def test_row_numbers(ocr, bill):
+    rows = {}
+    for r in ocr.read(bill):
+        rows.setdefault(r["row"], []).append(r["text"])
+    assert ["Nước mắm cốt 500ml", "1", "65.000", "65.000"] in rows.values()
+    assert list(rows) == sorted(rows)

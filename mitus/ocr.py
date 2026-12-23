@@ -228,7 +228,9 @@ class MitusOCR:
         return out
 
     def read(self, img, *, min_conf=0., symbols=False, region=None):
-        """Đọc một ảnh -> [{"text", "conf", "box"}] theo thứ tự đọc.
+        """Đọc một ảnh -> [{"text", "conf", "row", "box"}] theo thứ tự đọc.
+
+        conf: độ tin 0..1. row: số hàng, các ô cùng hàng trong bảng có cùng số. box: 4 góc, từ trên trái theo chiều kim đồng hồ.
 
         min_conf: bỏ các dòng có độ tin thấp hơn mức này (0..1).
         symbols: giữ cả dòng không có chữ hay số nào, ví dụ "***" (dễ lẫn nét kẻ).
@@ -241,11 +243,12 @@ class MitusOCR:
             raise ValueError(f"region {tuple(region)} nằm ngoài ảnh rộng {g.shape[1]}, cao {g.shape[0]}")
         g = g[y0:y0 + h, x0:x0 + w]
         t1 = time.perf_counter()
-        boxes = self.detect(g)
+        rows = [(i, b) for i, r in enumerate(group_rows(self.detect(g))) for b in r]
         t2 = time.perf_counter()
-        cut = [crop(g, b) for b in boxes]
-        res = [{"text": t, "conf": round(c, 4), "box": (p.astype(float) + [x0, y0]).round(1).tolist()}
-               for (p, _), (t, c) in zip(cut, self.recognize([a for _, a in cut])) if round(c, 4) >= min_conf and t and (symbols or any(map(str.isalnum, t)))]
+        cut = [crop(g, b) for _, b in rows]
+        res = [{"text": t, "conf": round(c, 4), "row": i, "box": (p.astype(float) + [x0, y0]).round(1).tolist()}
+               for (i, _), (p, _), (t, c) in zip(rows, cut, self.recognize([a for _, a in cut]))
+               if round(c, 4) >= min_conf and t and (symbols or any(map(str.isalnum, t)))]
         t3 = time.perf_counter()
         self._local.timing = {"det": (t2 - t1) * 1e3, "rec": (t3 - t2) * 1e3, "total": (t3 - t0) * 1e3}
         return res

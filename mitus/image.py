@@ -54,6 +54,8 @@ def to_gray(img):
     if isinstance(img, (bytes, bytearray, memoryview)):
         return _decode(np.frombuffer(img, np.uint8), f"{len(img)} byte")
     if hasattr(img, "convert"):
+        from PIL import ImageOps
+        img = ImageOps.exif_transpose(img)
         if img.mode in ("RGBA", "LA", "PA", "RGBa", "La") or "transparency" in img.info:
             a = np.asarray(img.convert("RGBA"))
             return _flatten(cv2.cvtColor(a, cv2.COLOR_RGBA2GRAY), a[..., 3])

@@ -118,3 +118,14 @@ def test_pil_deep(bill):
     assert close(to_gray(Image.fromarray(bill.astype(np.uint16) * 257)), bill)
     assert close(to_gray(Image.fromarray(bill.astype(np.int32) * 257)), bill)
     assert close(to_gray(Image.fromarray(bill.astype(np.float32))), bill)
+
+
+@pytest.mark.parametrize("tag,turn", [(3, 180), (6, 90), (8, 270)])
+def test_exif(tmp_path, bill, tag, turn):
+    e = Image.Exif()
+    e[274] = tag
+    p = tmp_path / "dt.jpg"
+    Image.fromarray(bill).rotate(turn, expand=True).save(p, exif=e, quality=95)
+    assert close(to_gray(p), bill, 4)
+    with Image.open(p) as im:
+        assert close(to_gray(im), bill, 4)

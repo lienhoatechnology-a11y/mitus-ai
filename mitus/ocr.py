@@ -77,8 +77,16 @@ def crop(g, box):
     return pts, a if h == 32 else cv2.resize(a, (W, 32), interpolation=cv2.INTER_AREA)
 
 
+def tile_starts(n, size, overlap=128):
+    """Vị trí đầu các ô dài size phủ kín đoạn dài n, là bội của 4 để khớp ô của bản đồ dò."""
+    if n <= size:
+        return [0]
+    k = math.ceil((n - size) / (size - min(overlap, size // 4)))
+    return [-(-(n - size) * i // k // 4) * 4 for i in range(k + 1)]
+
+
 class MitusOCR:
-    def __init__(self, weights=None, device=None, det_size=960, threads=0, device_id=None):
+    def __init__(self, weights=None, device=None, det_size=960, threads=0, device_id=None, tile=True):
         weights = weights or os.environ.get("MITUS_WEIGHTS") or os.path.join(os.path.dirname(__file__), "..", "weights")
         device = device or os.environ.get("MITUS_DEVICE") or "auto"
         if device != "auto" and device not in EP:
@@ -93,6 +101,7 @@ class MitusOCR:
             ort.preload_dlls()
         self.weights, self.det_size, self.nets, self._local = weights, det_size, OrderedDict(), threading.local()
         self.lock = threading.RLock()
+        self.tile = tile                                     # False: luôn ép cả ảnh vào một ô det_size
         self.threads = threads                               # số luồng CPU, 0: để onnxruntime tự chọn
         why = {}
         for d, half in [(d, h) for d in (EP if device == "auto" else [device]) for h in ((True, False) if d != "cpu" else (False,))]:
@@ -175,14 +184,30 @@ class MitusOCR:
                     return self.net(kind, shape[0], *shape[2:]).run(None, x)
         return s.run(None, x)
 
-    def detect(self, g):
-        H, W = g.shape
-        s = min(1, self.det_size / max(H, W))
-        h, w = max(1, round(H * s)), max(1, round(W * s))
+    def heat(self, g, s):
+        """Bản đồ dò của cả ảnh ở tỉ lệ s. Ảnh to hơn một ô thì dò từng ô chồng nhau rồi ghép."""
+        h, w = (max(1, round(n * s)) for n in g.shape)
+        if s != 1:
+            g = cv2.resize(g, (w, h), interpolation=cv2.INTER_AREA)
         q = 128 if self.gpu else 32                          # GPU: ít cỡ khác nhau hơn
-        x = np.full((-(-h // q) * q, -(-w // q) * q), np.median(g[::16, ::16]), np.uint8)
-        x[:h, :w] = cv2.resize(g, (w, h), interpolation=cv2.INTER_AREA) if s < 1 else g
-        return find_lines(self.run("det", x[None, None])[0][0, 0], 4 / s)
+        size, bg = -(-self.det_size // q) * q, np.median(g[::16, ::16])
+        out = np.zeros((-(-h // 4), -(-w // 4)), np.float32)
+        for y in tile_starts(h, size):
+            for x in tile_starts(w, size):
+                p = g[y:y + size, x:x + size]
+                t = np.full([-(-n // q) * q for n in p.shape], bg, np.uint8)
+                t[:p.shape[0], :p.shape[1]] = p
+                m = self.run("det", t[None, None])[0][0, 0][:-(-p.shape[0] // 4), :-(-p.shape[1] // 4)]
+                a, b = 8 * (y > 0), 8 * (x > 0)              # sát mép ô thì mạng nhìn thiếu ngữ cảnh
+                v = out[y // 4 + a:y // 4 + m.shape[0], x // 4 + b:x // 4 + m.shape[1]]
+                np.maximum(v, m[a:, b:], out=v)
+        return out
+
+    def detect(self, g):
+        s = min(1, self.det_size / max(g.shape))
+        if self.tile and max(g.shape) > 2.5 * min(g.shape):  # ảnh dài: tính tỉ lệ theo cạnh ngắn
+            s = min(1, self.det_size / min(g.shape))
+        return find_lines(self.heat(g, s), 4 / s)
 
     def recognize(self, ims):
         """Danh sách ảnh xám cao 32 -> [(chữ, độ tin)]."""

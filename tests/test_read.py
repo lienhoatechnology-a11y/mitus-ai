@@ -34,3 +34,20 @@ def test_crop_far_down_a_long_image(ocr, bill):
     for (c, size, a), want in zip(ocr.detect(bill), texts(ocr.read(bill))):
         line = crop(long, (c + [0, 39000], size, a))[1]
         assert ocr.recognize([line])[0][0] == want
+
+
+@pytest.mark.parametrize("n", [1, 960, 961, 1000, 1500, 7801])
+def test_tile_starts(n):
+    from mitus.ocr import tile_starts
+    s = tile_starts(n, 960)
+    assert s[0] == 0 and s[-1] + 960 >= n and s[-1] < n
+    assert all(v % 4 == 0 for v in s) and all(b - a <= 960 - 100 for a, b in zip(s, s[1:]))
+
+
+def test_long_screenshot(ocr, bill):
+    assert len(ocr.read(np.tile(bill, (5, 1)))) == 5 * 41
+    ocr.tile = False
+    try:
+        assert len(ocr.read(np.tile(bill, (5, 1)))) < 5 * 41
+    finally:
+        ocr.tile = True
